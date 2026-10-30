@@ -3,8 +3,8 @@
 
 import 'package:flutter/material.dart';
 
-import 'package:core/router/app_router.dart';
-import 'package:core/theme/app_theme.dart';
+import 'core/router/app_router.dart';
+import 'core/theme/app_theme.dart';
 
 class PuffinApp extends StatelessWidget {
     const PuffinApp({super.key});
