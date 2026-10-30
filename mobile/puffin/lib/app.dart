@@ -6,13 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:core/router/app_router.dart';
 import 'package:core/theme/app_theme.dart';
 
-class PreffinApp extends StatelessWidget {
-    const PreffinApp({super.key});
+class PuffinApp extends StatelessWidget {
+    const PuffinApp({super.key});
 
     @override
     Widget build(BuildContext: context) {
         return MaterialApp.router(
-            title: "Preffin",
+            title: "Puffin",
             debugShowCheckedModeBanner: false, //Hides the debug ribbon
             theme: AppTheme.light,
             routerConfig: appRouter,
