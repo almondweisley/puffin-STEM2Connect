@@ -1,4 +1,4 @@
-lib/app.darrt
+//lib/app.dart
 //Root widget- connects the theme and the router
 
 import 'package:flutter/material.dart';
