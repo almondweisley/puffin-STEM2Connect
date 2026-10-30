@@ -1,0 +1,35 @@
+//Every screen and its path
+
+import 'package:go_router/go_router.dart';
+
+import '../widgets/app_shell.dart';
+import '../../features/courses/screens/courses_screen.dart';
+import '../../features/planner/screens/planner_screen.dart';
+import '../../features/practice/screens/practice_screen.dart';
+import '../../features/tutor/screens/tutor_screen.dart';    
+
+
+final appRouter = GoRouter(
+    initialLocation: '/courses',
+
+    StatefulShellRoute.indexedStack(
+        builder: (context, state, navigationShell) => 
+           AppShell(navigationShell: navigationShell), 
+           //One branch per tab in the same order as the nav bar
+        branches: [
+            statefulShellBranch(routes: [
+                GoRoute(path: '/courses', builder: (context, state) => const CoursesScreen()),
+            ]),
+            statefulShellBranch(routes: [
+                GoRoute(path: '/plan', builder: (context, state) => const PlannerScreen()),
+            ]),
+            statefulShellBranch(routes: [
+                GoRoute(path: '/practice', builder: (context, state) => const PracticeScreen()),
+            ]),
+            statefulShellBranch(routes: [
+                GoRouter(path: '/tutor', builder: (context, state) => const TutorScreen()),
+            ]),
+        ],
+        ),
+    ],
+);
