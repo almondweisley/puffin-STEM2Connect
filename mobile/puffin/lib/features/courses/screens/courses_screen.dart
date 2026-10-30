@@ -4,7 +4,7 @@ class CoursesScreen extends StatelessWidget {
     const CoursesScreen({super.key});
 
     @override
-    Widget build(BuilContext: context) {
+    Widget build(BuildContext context) {
         return Scaffold(
             appBar: AppBar(
                 title: const Text('My Courses')),

@@ -11,23 +11,24 @@ import '../../features/tutor/screens/tutor_screen.dart';
 
 final appRouter = GoRouter(
     initialLocation: '/courses',
+    routes: [
 
     StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) => 
            AppShell(navigationShell: navigationShell), 
            //One branch per tab in the same order as the nav bar
         branches: [
-            statefulShellBranch(routes: [
+            StatefulShellBranch(routes: [
                 GoRoute(path: '/courses', builder: (context, state) => const CoursesScreen()),
             ]),
-            statefulShellBranch(routes: [
+            StatefulShellBranch(routes: [
                 GoRoute(path: '/plan', builder: (context, state) => const PlannerScreen()),
             ]),
-            statefulShellBranch(routes: [
-                GoRoute(path: '/practice', builder: (context, state) => const PracticeScreen()),
+            StatefulShellBranch(routes: [
+                GoRoute(path: '/tutor', builder: (context, state) => const PracticeScreen()),
             ]),
-            statefulShellBranch(routes: [
-                GoRouter(path: '/tutor', builder: (context, state) => const TutorScreen()),
+            StatefulShellBranch(routes: [
+                GoRoute(path: '/practice', builder: (context, state) => const TutorScreen()),
             ]),
         ],
         ),

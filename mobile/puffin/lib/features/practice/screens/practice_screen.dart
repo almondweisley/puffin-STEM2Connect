@@ -4,10 +4,10 @@ class PracticeScreen extends StatelessWidget {
     const PracticeScreen({super.key});
 
     @override
-    Widget build(BuildContext: context) {
+    Widget build(BuildContext context) {
         return Scaffold(
             appBar: AppBar(
-                title: const Text('Practise')
+                title: const Text('Practice')
             ),
             body: const Center(
                 child: Text('Quizzes and weak topics will appear here.')
