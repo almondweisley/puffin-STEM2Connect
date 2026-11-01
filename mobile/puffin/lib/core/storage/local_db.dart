@@ -2,6 +2,7 @@
 //so courses, plans, chats, quizzes and flashcards still open without data bundles.
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hive_ce_flutter/hive_ce_flutter.dart';
@@ -30,15 +31,11 @@ class LocalDb {
 
     static final instance = LocalDb._();
 
-    //Tests pass a temporary [path]; the app uses the platform's app data folder
-    Future<void> open({String? path}) async {
-        if (path == null) {
-            await Hive.initFlutter('puffin');
-        } else {
-            Hive.init(path);
-        }
+    //The app saves to the platform's app data folder. Tests keep everything in memory.
+    Future<void> open({bool inMemory = false}) async {
+        if (!inMemory) await Hive.initFlutter('puffin');
         for (final name in Boxes.all) {
-            await Hive.openBox<String>(name);
+            await Hive.openBox<String>(name, bytes: inMemory ? Uint8List(0) : null);
         }
     }
 
