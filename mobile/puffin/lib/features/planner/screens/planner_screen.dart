@@ -239,10 +239,16 @@ class _WeekCard extends StatelessWidget {
                         Text('Week ${week.number}', style: theme.textTheme.titleMedium),
                         if (isThisWeek) ...[
                             const SizedBox(width: 8),
-                            Chip(
-                                label: const Text('This week'),
-                                visualDensity: VisualDensity.compact,
-                                backgroundColor: theme.colorScheme.primaryContainer,
+                            Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                    color: theme.colorScheme.primaryContainer,
+                                    borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                    'This week',
+                                    style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer),
+                                ),
                             ),
                         ],
                     ],
