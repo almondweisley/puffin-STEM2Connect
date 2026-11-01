@@ -1,11 +1,11 @@
 {
-    "name": "puffin",
-    "short_name": "puffin",
+    "name": "Puffin",
+    "short_name": "Puffin",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1B7F5B",
+    "theme_color": "#1B7F5B",
+    "description": "Puffin turns your own course notes into a tutor, a study plan and practice quizzes.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [
