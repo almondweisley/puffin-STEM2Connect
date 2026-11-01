@@ -25,10 +25,10 @@ final appRouter = GoRouter(
                 GoRoute(path: '/plan', builder: (context, state) => const PlannerScreen()),
             ]),
             StatefulShellBranch(routes: [
-                GoRoute(path: '/tutor', builder: (context, state) => const PracticeScreen()),
+                GoRoute(path: '/tutor', builder: (context, state) => const TutorScreen()),
             ]),
             StatefulShellBranch(routes: [
-                GoRoute(path: '/practice', builder: (context, state) => const TutorScreen()),
+                GoRoute(path: '/practice', builder: (context, state) => const PracticeScreen()),
             ]),
         ],
         ),
