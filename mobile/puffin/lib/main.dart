@@ -5,8 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app.dart';
+import 'core/storage/local_db.dart';
 
- void main() {
+ Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  //Open the offline storage before the first screen reads from it
+  await LocalDb.instance.open();
 
   runApp(
     const ProviderScope(
