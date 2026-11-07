@@ -1,7 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
-from .models import Course, Document
+from .models import Course, Document, Topic
 from .services.file_types import detect_file_type
 
 MAX_PDF_BYTES = 20 * 1024 * 1024
@@ -61,3 +61,10 @@ class DocumentSerializer(serializers.ModelSerializer):
         attrs["file_type"] = file_type
         attrs["original_name"] = upload.name[:255]
         return attrs
+
+
+class TopicSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Topic
+        fields = ["id", "order", "title", "description"]
+        read_only_fields = fields

@@ -15,7 +15,9 @@ from pgvector.django import CosineDistance
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from .models import Chunk, Course, Document
+from ai.gemini_client import AIUnavailableError
+
+from .models import Chunk, Course, Document, Topic
 
 User = get_user_model()
 
@@ -231,3 +233,74 @@ class DocumentApiTests(APITestCase):
         with self.captureOnCommitCallbacks(execute=True):
             self.client.delete(reverse("course-detail", args=[self.course.id]))
         self.assertFalse(path.exists())
+
+
+class TopicApiTests(APITestCase):
+    def setUp(self):
+        self.alice = make_user("alice@example.com")
+        self.course = Course.objects.create(owner=self.alice, name="Organic Chemistry")
+        self.client.force_authenticate(user=self.alice)
+        self.extract_url = reverse("course-extract-topics", args=[self.course.id])
+        self.topics_url = reverse("course-topics", args=[self.course.id])
+
+    def add_outline(self, text):
+        outline = Document.objects.create(
+            course=self.course,
+            file="documents/test/outline.pdf",
+            original_name="outline.pdf",
+            kind=Document.Kind.OUTLINE,
+            file_type=Document.FileType.PDF,
+            status=Document.Status.READY,
+        )
+        Chunk.objects.create(
+            document=outline,
+            course=self.course,
+            page_number=1,
+            chunk_index=0,
+            text=text,
+            embedding=vector(1.0),
+        )
+
+    @mock.patch("courses.services.topic_extractor.generate")
+    def test_extract_saves_topics_in_order(self, fake_generate):
+        self.add_outline("Week 1: Alkanes. Week 2: Alkenes.")
+        fake_generate.return_value = (
+            '{"topics": [{"title": "Alkanes", "description": ""},'
+            ' {"title": "", "description": "no title, should be skipped"},'
+            ' {"title": "Alkenes", "description": "Addition reactions"}]}'
+        )
+        response = self.client.post(self.extract_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([t["title"] for t in response.data], ["Alkanes", "Alkenes"])
+        self.assertEqual([t["order"] for t in response.data], [1, 2])
+
+        response = self.client.get(self.topics_url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual([t["title"] for t in response.data], ["Alkanes", "Alkenes"])
+
+    def test_extract_without_outline_gives_clear_error(self):
+        response = self.client.post(self.extract_url)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("outline", response.data["detail"])
+
+    @mock.patch(
+        "courses.services.topic_extractor.generate",
+        side_effect=AIUnavailableError("The AI is busy right now. Please try again in a minute."),
+    )
+    def test_ai_busy_gives_503_and_keeps_old_topics(self, fake_generate):
+        self.add_outline("Week 1: Alkanes.")
+        Topic.objects.create(course=self.course, title="Old topic", order=1)
+        response = self.client.post(self.extract_url)
+        self.assertEqual(response.status_code, status.HTTP_503_SERVICE_UNAVAILABLE)
+        titles = list(self.course.topics.values_list("title", flat=True))
+        self.assertEqual(titles, ["Old topic"])
+
+    def test_cannot_touch_someone_elses_topics(self):
+        bob = make_user("bob@example.com")
+        bobs_course = Course.objects.create(owner=bob, name="Bob's")
+
+        response = self.client.get(reverse("course-topics", args=[bobs_course.id]))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
+
+        response = self.client.post(reverse("course-extract-topics", args=[bobs_course.id]))
+        self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
