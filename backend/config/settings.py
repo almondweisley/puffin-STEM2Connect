@@ -173,6 +173,7 @@ SIMPLE_JWT= {
 # Gemini: answers, question generation, marking (runs on Google's servers)
 GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-3.5-flash-lite")
+GEMINI_FALLBACK_MODEL = env("GEMINI_FALLBACK_MODEL", default="gemini-3.8-flash")
 
 # Embeddings: turn note chunks into vectors (runs locally)
 EMBEDDING_MODEL = env("EMBEDDING_MODEL", default="sentence-transformers/all-MiniLM-L6-v2")
