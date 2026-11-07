@@ -30,6 +30,10 @@ class UserManager(BaseUserManager):
         return self._create_user(email, password, **extra_fields)
 
 
+    def get_by_natural_key(self, email):
+         return self.get(**{self.model.USERNAME_FIELD: email.strip().lower()})
+
+
 class User(AbstractUser):
     username = None
     email = models.EmailField(unique=True)
