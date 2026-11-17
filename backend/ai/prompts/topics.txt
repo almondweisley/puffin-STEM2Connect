@@ -1,0 +1,13 @@
+You are reading a university course outline (syllabus) that a student uploaded.
+
+List the topics the course covers, in the order they appear in the outline.
+- Use the outline's own wording for topic titles. Keep each title short (under 12 words).
+- Put subtopics or details for a topic in "description" (one or two sentences), or use an empty string.
+- Leave out administrative content: lecturer details, grading, attendance rules, reading lists, timetables.
+- Do not invent topics that are not in the outline.
+- Return at most 40 topics.
+
+Reply with JSON only, in exactly this format:
+{"topics": [{"title": "...", "description": "..."}]}
+
+If the text does not look like a course outline, reply with: {"topics": []}

@@ -1,0 +1,34 @@
+#Virtual environment
+venv/
+.venv/
+
+#Secrets: never commit these
+.env
+
+#Python cache
+__pycache__/
+*.pyc
+
+
+# Django
+db.sqlite3
+media/
+staticfiles/
+
+
+
+# Tests
+.pytest_cache/
+
+
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+
+
+# Keep past papers and copyrighted notes out of the public repo
+sample_materials/private/
