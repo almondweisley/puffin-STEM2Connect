@@ -1,6 +1,12 @@
 import math
 from datetime import timedelta
 
+# The planner only plans exams up to a year ahead.
+MAX_WEEKS = 52
+
+# If any study week has more topics than this, the plan carries a warning.
+MAX_TOPICS_PER_WEEK = 10
+
 
 class PlanError(Exception):
     """Raised when a plan cannot be built (no topics, no date, date passed)."""
@@ -17,6 +23,11 @@ def build_plan(topics, exam_date, today):
         raise PlanError("The exam date is today or has passed. Update the exam date.")
 
     weeks_left = math.ceil(days_left / 7)
+    if weeks_left > MAX_WEEKS:
+        raise PlanError(
+            "Your exam is more than a year away, so UnitPrep can't plan it yet. "
+            "Check the exam date, or come back when it is closer."
+        )
 
     # Keep the last week for revision, unless there is only one week left.
     if weeks_left >= 2:
@@ -33,6 +44,15 @@ def build_plan(topics, exam_date, today):
     else:
         base, extra = divmod(n, study_weeks)
         sizes = [base + 1] * extra + [base] * (study_weeks - extra)
+
+    # Advice, not an error: the plan is still built.
+    busiest_week = max(sizes)
+    warning = None
+    if busiest_week > MAX_TOPICS_PER_WEEK:
+        warning = (
+            f"This plan has up to {busiest_week} topics a week, which is a lot. "
+            "Focus on the most important topics first, or start earlier if you can."
+        )
 
     def week_dates(index):
         start = today + timedelta(days=7 * index)
@@ -67,5 +87,6 @@ def build_plan(topics, exam_date, today):
         "exam_date": exam_date.isoformat(),
         "days_left": days_left,
         "weeks_left": weeks_left,
+        "warning": warning,
         "weeks": weeks,
     }

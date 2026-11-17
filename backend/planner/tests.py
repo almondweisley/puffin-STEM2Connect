@@ -65,6 +65,35 @@ class BuildPlanTests(SimpleTestCase):
         with self.assertRaises(PlanError):
             build_plan(make_topics(3), date(2026, 11, 10), TODAY)
 
+    def test_exam_exactly_52_weeks_away_is_allowed(self):
+        # 364 days = exactly 52 weeks.
+        plan = build_plan(make_topics(3), date(2027, 11, 16), TODAY)
+        self.assertEqual(plan["weeks_left"], 52)
+        self.assertEqual(len(plan["weeks"]), 52)
+
+    def test_exam_more_than_52_weeks_away_raises(self):
+        # 365 days rounds up to 53 weeks.
+        with self.assertRaises(PlanError):
+            build_plan(make_topics(3), date(2027, 11, 17), TODAY)
+
+    def test_heavy_plan_has_a_warning_but_is_still_built(self):
+        # 30 topics over 3 study weeks = 10 topics in each week.
+        plan = build_plan(make_topics(30), date(2026, 12, 15), TODAY)
+        self.assertIn("10", plan["warning"])
+        self.assertEqual([len(w["topics"]) for w in plan["weeks"]], [10, 10, 10, 0])
+
+    def test_light_plan_has_no_warning(self):
+        plan = build_plan(make_topics(12), date(2026, 12, 15), TODAY)
+        self.assertIsNone(plan["warning"])
+
+    def test_warning_boundary_is_six_topics_in_a_week(self):
+        # 18 topics over 3 study weeks = 6, 6, 6: no warning.
+        plan = build_plan(make_topics(18), date(2026, 12, 15), TODAY)
+        self.assertIsNone(plan["warning"])
+        # 19 topics = 7, 6, 6: the busiest week has 7, so it warns.
+        plan = build_plan(make_topics(19), date(2026, 12, 15), TODAY)
+        self.assertIn("7", plan["warning"])
+
 
 class CoursePlanApiTests(APITestCase):
     def setUp(self):
@@ -86,6 +115,7 @@ class CoursePlanApiTests(APITestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["days_left"], 28)
         self.assertEqual(response.data["weeks_left"], 4)
+        self.assertIsNone(response.data["warning"])
         weeks = response.data["weeks"]
         self.assertEqual([len(w["topics"]) for w in weeks], [2, 1, 1, 0])
         self.assertEqual(weeks[-1]["kind"], "revision")
@@ -103,6 +133,13 @@ class CoursePlanApiTests(APITestCase):
         self.course.save()
         response = self.client.get(self.url)
         self.assertEqual(response.status_code, 400)
+
+    def test_exam_more_than_a_year_away_gives_400(self):
+        self.course.exam_date = timezone.localdate() + timedelta(days=800)
+        self.course.save()
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("year", response.data["detail"])
 
     def test_no_topics_gives_400(self):
         self.course.topics.all().delete()
