@@ -1,0 +1,71 @@
+import math
+from datetime import timedelta
+
+
+class PlanError(Exception):
+    """Raised when a plan cannot be built (no topics, no date, date passed)."""
+
+
+def build_plan(topics, exam_date, today):
+    if not topics:
+        raise PlanError("This course has no topics yet. Extract topics from your outline first.")
+    if exam_date is None:
+        raise PlanError("Set an exam date for this course to get a study plan.")
+
+    days_left = (exam_date - today).days
+    if days_left < 1:
+        raise PlanError("The exam date is today or has passed. Update the exam date.")
+
+    weeks_left = math.ceil(days_left / 7)
+
+    # Keep the last week for revision, unless there is only one week left.
+    if weeks_left >= 2:
+        study_weeks = weeks_left - 1
+        has_revision = True
+    else:
+        study_weeks = 1
+        has_revision = False
+
+    # How many topics go in each study week.
+    n = len(topics)
+    if n <= study_weeks:
+        sizes = [1] * n + [0] * (study_weeks - n)
+    else:
+        base, extra = divmod(n, study_weeks)
+        sizes = [base + 1] * extra + [base] * (study_weeks - extra)
+
+    def week_dates(index):
+        start = today + timedelta(days=7 * index)
+        end = min(start + timedelta(days=6), exam_date)
+        return start.isoformat(), end.isoformat()
+
+    weeks = []
+    position = 0
+    for index, size in enumerate(sizes):
+        chunk = topics[position:position + size]
+        position += size
+        start, end = week_dates(index)
+        weeks.append({
+            "week": index + 1,
+            "start_date": start,
+            "end_date": end,
+            "kind": "study" if chunk else "review",
+            "topics": chunk,
+        })
+
+    if has_revision:
+        start, end = week_dates(study_weeks)
+        weeks.append({
+            "week": study_weeks + 1,
+            "start_date": start,
+            "end_date": end,
+            "kind": "revision",
+            "topics": [],
+        })
+
+    return {
+        "exam_date": exam_date.isoformat(),
+        "days_left": days_left,
+        "weeks_left": weeks_left,
+        "weeks": weeks,
+    }
