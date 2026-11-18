@@ -60,6 +60,11 @@ class _AddCourseScreenState extends ConsumerState<AddCourseScreen> {
         }
     }
 
+    //Once a file is sent, the server reads it before replying, which takes longer for scanned pages
+    void _showUpload(String step, UploadFile file, double progress) => progress < 1
+        ? _show(step, progress)
+        : _show('Reading ${file.name}… Scanned pages can take a few minutes.');
+
     Future<void> _submit() async {
         if (!_form.currentState!.validate()) return;
         if (_files.isEmpty) {
@@ -78,14 +83,25 @@ class _AddCourseScreenState extends ConsumerState<AddCourseScreen> {
             for (final (index, file) in waiting.indexed) {
                 final step = 'Uploading ${file.name} (${index + 1} of ${waiting.length})';
                 _show(step, 0);
-                course = await notifier.upload(course, file, onProgress: (progress) => _show(step, progress));
+                course = await notifier.upload(course, file, onProgress: (progress) => _showUpload(step, file, progress));
                 _course = course;
                 _uploaded.add(file);
             }
-            _show('Finding the topics in your outline…');
-            course = await notifier.findTopics(course.id);
+            //Topics come from the outline, so only ask once the server has read one
+            final outlineReady = course.files.any((file) => file.kind == FileKind.outline && file.status == FileStatus.ready);
+            if (outlineReady && course.topics.isEmpty) {
+                _show('Finding the topics in your outline…');
+                course = await notifier.findTopics(course);
+            }
             ref.read(activeCourseIdProvider.notifier).select(course.id);
-            if (mounted) context.go('/courses/${course.id}');
+            if (!mounted) return;
+            final failed = course.files.where((file) => file.status == FileStatus.failed).length;
+            if (failed > 0) {
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                    content: Text("$failed ${failed == 1 ? "file couldn't" : "files couldn't"} be read. The Files list says why."),
+                ));
+            }
+            context.go('/courses/${course.id}');
         } catch (error) {
             if (mounted) {
                 setState(() {
