@@ -33,9 +33,11 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
         }
     }
 
-    void _error(Object error) {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeError(error))));
+    void _message(String text) {
+        if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
     }
+
+    void _error(Object error) => _message(describeError(error));
 
     //Makes this the unit the study tabs work on, then switches tab
     void _open(Course course, String path) {
@@ -46,7 +48,7 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
     Future<void> _findTopics(Course course) async {
         _show('Finding the topics in your outline…');
         try {
-            await ref.read(coursesProvider.notifier).findTopics(course.id);
+            await ref.read(coursesProvider.notifier).findTopics(course);
         } catch (error) {
             _error(error);
         } finally {
@@ -83,13 +85,54 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
             for (final (index, file) in files.indexed) {
                 final step = 'Uploading ${file.name} (${index + 1} of ${files.length})';
                 _show(step, 0);
-                updated = await notifier.upload(updated, file, onProgress: (progress) => _show(step, progress));
+                updated = await notifier.upload(
+                    updated,
+                    file,
+                    //Once sent, the server reads the file before replying
+                    onProgress: (progress) => progress < 1
+                        ? _show(step, progress)
+                        : _show('Reading ${file.name}… Scanned pages can take a few minutes.'),
+                );
             }
-            //A new outline can change the topics
-            if (kind == FileKind.outline || updated.topics.isEmpty) {
+            final added = updated.files.sublist(updated.files.length - files.length);
+            final failed = added.where((file) => file.status == FileStatus.failed).length;
+            //A new outline can change the topics, and a unit without topics gets them from any outline that's ready
+            final newOutline = added.any(_readableOutline);
+            if (newOutline || (updated.topics.isEmpty && updated.files.any(_readableOutline))) {
                 _show('Finding the topics in your outline…');
-                await notifier.findTopics(updated.id);
+                await notifier.findTopics(updated);
             }
+            if (failed > 0) {
+                _message("$failed ${failed == 1 ? "file couldn't" : "files couldn't"} be read. The Files list says why.");
+            }
+        } catch (error) {
+            _error(error);
+        } finally {
+            _show(null);
+        }
+    }
+
+    static bool _readableOutline(CourseFile file) => file.kind == FileKind.outline && file.status == FileStatus.ready;
+
+    //Removing is also how a student retries a file the server couldn't read
+    Future<void> _removeFile(Course course, CourseFile file) async {
+        final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+                title: Text('Remove ${file.name}?'),
+                content: Text(file.status == FileStatus.failed
+                    ? 'You can upload a fixed copy afterwards.'
+                    : 'The tutor and practice questions will stop using it.'),
+                actions: [
+                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                    FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Remove')),
+                ],
+            ),
+        );
+        if (!(confirmed ?? false)) return;
+        _show('Removing ${file.name}…');
+        try {
+            await ref.read(coursesProvider.notifier).removeFile(course, file);
         } catch (error) {
             _error(error);
         } finally {
@@ -226,16 +269,46 @@ class _CourseDetailScreenState extends ConsumerState<CourseDetailScreen> {
                             children: [
                                 if (course.files.isEmpty) const ListTile(title: Text('No files uploaded yet')),
                                 for (final file in course.files)
-                                    ListTile(
-                                        leading: Icon(fileKindIcon(file.kind)),
-                                        title: Text(file.name, overflow: TextOverflow.ellipsis),
-                                        subtitle: Text(file.pages > 0 ? '${file.kind.label} · ${file.pages} pages' : file.kind.label),
-                                    ),
+                                    _FileTile(file: file, onRemove: busy ? null : () => _removeFile(course, file)),
                             ],
                         ),
                     ),
                 ],
             ),
+        );
+    }
+}
+
+//A file and whether the server could read it
+class _FileTile extends StatelessWidget {
+    const _FileTile({required this.file, required this.onRemove});
+
+    final CourseFile file;
+    final VoidCallback? onRemove;
+
+    @override
+    Widget build(BuildContext context) {
+        final colors = Theme.of(context).colorScheme;
+        final details = file.pages > 0 ? '${file.kind.label} · ${file.pages} pages' : file.kind.label;
+        final (icon, subtitle) = switch (file.status) {
+            FileStatus.ready => (Icon(fileKindIcon(file.kind)), Text(details)),
+            FileStatus.processing => (
+                Icon(Icons.hourglass_top, color: colors.onSurfaceVariant),
+                Text('$details · still being read'),
+            ),
+            FileStatus.failed => (
+                Icon(Icons.error_outline, color: colors.error),
+                Text(
+                    file.error.isEmpty ? "Couldn't be read. Remove it and upload it again." : file.error,
+                    style: TextStyle(color: colors.error),
+                ),
+            ),
+        };
+        return ListTile(
+            leading: icon,
+            title: Text(file.name, overflow: TextOverflow.ellipsis),
+            subtitle: subtitle,
+            trailing: IconButton(tooltip: 'Remove file', icon: const Icon(Icons.delete_outline), onPressed: onRemove),
         );
     }
 }

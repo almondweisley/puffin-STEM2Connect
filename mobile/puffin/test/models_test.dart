@@ -7,17 +7,27 @@ import 'package:puffin/features/tutor/models/chat_message.dart';
 
 void main() {
     group('Course', () {
+        //The unit as the backend sends it, with files from /documents/ and topics from /topics/ added
         final json = {
             'id': 12,
             'code': 'MAT 121',
-            'title': 'Calculus I',
+            'name': 'Calculus I',
             'exam_date': '2026-11-28',
+            'created_at': '2026-11-01T08:00:00Z',
             'files': [
-                {'id': 3, 'name': 'Outline.pdf', 'kind': 'outline', 'pages': 2},
-                {'id': 4, 'name': 'Paper 2025.pdf', 'kind': 'past_paper', 'pages': 4},
+                {'id': 3, 'course': 12, 'original_name': 'Outline.pdf', 'kind': 'outline', 'file_type': 'pdf', 'page_count': 2, 'status': 'ready', 'error_message': ''},
+                {
+                    'id': 4,
+                    'course': 12,
+                    'original_name': 'Paper 2025.pdf',
+                    'kind': 'past_paper',
+                    'page_count': 0,
+                    'status': 'failed',
+                    'error_message': 'This PDF is password-protected. Remove the password and upload it again.',
+                },
             ],
             'topics': [
-                {'id': 7, 'title': 'Limits', 'summary': 'Limits and continuity'},
+                {'id': 7, 'order': 1, 'title': 'Limits', 'description': 'Limits and continuity'},
             ],
         };
 
@@ -28,7 +38,9 @@ void main() {
             expect(course.displayName, 'MAT 121 · Calculus I');
             expect(course.examDate, DateTime(2026, 11, 28));
             expect([for (final file in course.files) file.kind], [FileKind.outline, FileKind.pastPaper]);
-            expect(course.topic('7')?.title, 'Limits');
+            expect([for (final file in course.files) file.status], [FileStatus.ready, FileStatus.failed]);
+            expect(course.files.last.error, startsWith('This PDF is password-protected.'));
+            expect(course.topic('7')?.summary, 'Limits and continuity');
         });
 
         test('survives a save and load on the phone', () {
@@ -62,26 +74,34 @@ void main() {
         });
     });
 
-    test('StudyPlan lists the topics it moved up as weak', () {
+    test('StudyPlan reads the server format and survives a save on the phone', () {
+        //GET /api/courses/12/plan/ has no course id in it
         final plan = StudyPlan.fromJson({
-            'course_id': 12,
             'exam_date': '2026-11-28',
+            'days_left': 26,
+            'weeks_left': 4,
+            'warning': null,
             'weeks': [
                 {
-                    'number': 1,
+                    'week': 1,
                     'start_date': '2026-11-02',
                     'end_date': '2026-11-08',
-                    'items': [
-                        {'id': 'a', 'topic_id': 7, 'title': 'Limits', 'task': 'Redo questions', 'weak': true},
-                        {'id': 'b', 'topic_id': 8, 'title': 'Derivatives', 'task': 'Read notes'},
+                    'kind': 'study',
+                    'topics': [
+                        {'id': 7, 'title': 'Limits'},
+                        {'id': 8, 'title': 'Derivatives'},
                     ],
                 },
+                {'week': 2, 'start_date': '2026-11-09', 'end_date': '2026-11-15', 'kind': 'revision', 'topics': []},
             ],
-        });
+        }, courseId: '12');
 
-        expect(plan.weakTopicIds, {'7'});
-        expect(plan.weeks.single.contains(DateTime(2026, 11, 8, 23)), isTrue);
-        expect(plan.weeks.single.contains(DateTime(2026, 11, 9)), isFalse);
+        expect(plan.courseId, '12');
+        expect([for (final week in plan.weeks) week.kind], [WeekKind.study, WeekKind.revision]);
+        expect([for (final item in plan.items) item.id], ['7', '8']);
+        expect(plan.weeks.first.contains(DateTime(2026, 11, 8, 23)), isTrue);
+        expect(plan.weeks.first.contains(DateTime(2026, 11, 9)), isFalse);
+        expect(StudyPlan.fromJson(plan.toJson()).toJson(), plan.toJson());
     });
 
     test('Question reads multiple choice and short answer types', () {
