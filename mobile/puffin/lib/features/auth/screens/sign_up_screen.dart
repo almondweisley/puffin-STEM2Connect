@@ -17,6 +17,8 @@ class SignUpScreen extends ConsumerStatefulWidget {
 class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     //The backend uses Django's password checks, which start at 8 characters
     static const minPasswordLength = 8;
+    //What the backend calls each part of the form
+    static const _formFields = {'email', 'password', 'university', 'accepted_ai_notice'};
 
     final _form = GlobalKey<FormState>();
     final _email = TextEditingController();
@@ -57,9 +59,13 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
         } catch (error) {
             if (mounted) {
                 final byField = fieldErrors(error);
+                //A message about a field the form doesn't show goes next to the button instead
+                final unshown = byField.entries.where((entry) => !_formFields.contains(entry.key)).firstOrNull;
                 setState(() {
                     _serverErrors = byField;
-                    if (byField.isEmpty) _error = describeError(error);
+                    _error = byField.isEmpty
+                        ? describeError(error)
+                        : unshown?.value ?? 'Some details need fixing. See the messages above.';
                 });
             }
         } finally {
@@ -87,86 +93,90 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                         child: Form(
                             key: _form,
                             child: AutofillGroup(
-                                child: ListView(
+                                //Not a ListView: that drops fields scrolled off screen, and the form only checks fields that exist
+                                child: SingleChildScrollView(
                                     padding: const EdgeInsets.all(24),
-                                    children: [
-                                        TextFormField(
-                                            controller: _email,
-                                            enabled: !_busy,
-                                            keyboardType: TextInputType.emailAddress,
-                                            autofillHints: const [AutofillHints.email],
-                                            textInputAction: TextInputAction.next,
-                                            onChanged: (_) => _edited('email'),
-                                            forceErrorText: _serverErrors['email'],
-                                            validator: (value) => (value ?? '').contains('@') ? null : 'Enter your email address',
-                                            decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextFormField(
-                                            controller: _password,
-                                            enabled: !_busy,
-                                            obscureText: !_showPassword,
-                                            autofillHints: const [AutofillHints.newPassword],
-                                            textInputAction: TextInputAction.next,
-                                            onChanged: (_) => _edited('password'),
-                                            forceErrorText: _serverErrors['password'],
-                                            validator: (value) => (value ?? '').length < minPasswordLength
-                                                ? 'Use at least $minPasswordLength characters'
-                                                : null,
-                                            decoration: InputDecoration(
-                                                labelText: 'Password',
-                                                helperText: 'At least $minPasswordLength characters, not only numbers',
-                                                border: const OutlineInputBorder(),
-                                                suffixIcon: IconButton(
-                                                    tooltip: _showPassword ? 'Hide password' : 'Show password',
-                                                    icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                                                    onPressed: () => setState(() => _showPassword = !_showPassword),
+                                    child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                            TextFormField(
+                                                controller: _email,
+                                                enabled: !_busy,
+                                                keyboardType: TextInputType.emailAddress,
+                                                autofillHints: const [AutofillHints.email],
+                                                textInputAction: TextInputAction.next,
+                                                onChanged: (_) => _edited('email'),
+                                                forceErrorText: _serverErrors['email'],
+                                                validator: (value) => (value ?? '').contains('@') ? null : 'Enter your email address',
+                                                decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextFormField(
+                                                controller: _password,
+                                                enabled: !_busy,
+                                                obscureText: !_showPassword,
+                                                autofillHints: const [AutofillHints.newPassword],
+                                                textInputAction: TextInputAction.next,
+                                                onChanged: (_) => _edited('password'),
+                                                forceErrorText: _serverErrors['password'],
+                                                validator: (value) => (value ?? '').length < minPasswordLength
+                                                    ? 'Use at least $minPasswordLength characters'
+                                                    : null,
+                                                decoration: InputDecoration(
+                                                    labelText: 'Password',
+                                                    helperText: 'At least $minPasswordLength characters, not only numbers',
+                                                    border: const OutlineInputBorder(),
+                                                    suffixIcon: IconButton(
+                                                        tooltip: _showPassword ? 'Hide password' : 'Show password',
+                                                        icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                                                        onPressed: () => setState(() => _showPassword = !_showPassword),
+                                                    ),
                                                 ),
                                             ),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextFormField(
-                                            controller: _university,
-                                            enabled: !_busy,
-                                            textCapitalization: TextCapitalization.words,
-                                            textInputAction: TextInputAction.done,
-                                            onChanged: (_) => _edited('university'),
-                                            forceErrorText: _serverErrors['university'],
-                                            validator: (value) => (value ?? '').trim().isEmpty ? 'Enter your university' : null,
-                                            decoration: const InputDecoration(
-                                                labelText: 'University',
-                                                hintText: 'e.g. University of Nairobi',
-                                                border: OutlineInputBorder(),
-                                            ),
-                                        ),
-                                        const SizedBox(height: 20),
-                                        _AiNotice(
-                                            accepted: _acceptedNotice,
-                                            missing: _noticeMissing || _serverErrors.containsKey('accepted_ai_notice'),
-                                            onChanged: _busy
-                                                ? null
-                                                : (value) => setState(() {
-                                                    _acceptedNotice = value;
-                                                    if (value) _noticeMissing = false;
-                                                }),
-                                        ),
-                                        if (_error != null) ...[
                                             const SizedBox(height: 12),
-                                            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                                            TextFormField(
+                                                controller: _university,
+                                                enabled: !_busy,
+                                                textCapitalization: TextCapitalization.words,
+                                                textInputAction: TextInputAction.done,
+                                                onChanged: (_) => _edited('university'),
+                                                forceErrorText: _serverErrors['university'],
+                                                validator: (value) => (value ?? '').trim().isEmpty ? 'Enter your university' : null,
+                                                decoration: const InputDecoration(
+                                                    labelText: 'University',
+                                                    hintText: 'e.g. University of Nairobi',
+                                                    border: OutlineInputBorder(),
+                                                ),
+                                            ),
+                                            const SizedBox(height: 20),
+                                            _AiNotice(
+                                                accepted: _acceptedNotice,
+                                                missing: _noticeMissing || _serverErrors.containsKey('accepted_ai_notice'),
+                                                onChanged: _busy
+                                                    ? null
+                                                    : (value) => setState(() {
+                                                        _acceptedNotice = value;
+                                                        if (value) _noticeMissing = false;
+                                                    }),
+                                            ),
+                                            if (_error != null) ...[
+                                                const SizedBox(height: 12),
+                                                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                                            ],
+                                            const SizedBox(height: 24),
+                                            FilledButton(
+                                                onPressed: _busy ? null : _submit,
+                                                child: _busy
+                                                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                                                    : const Text('Create account'),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextButton(
+                                                onPressed: _busy ? null : () => context.go('/sign-in'),
+                                                child: const Text('Already have an account? Sign in'),
+                                            ),
                                         ],
-                                        const SizedBox(height: 24),
-                                        FilledButton(
-                                            onPressed: _busy ? null : _submit,
-                                            child: _busy
-                                                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                                                : const Text('Create account'),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextButton(
-                                            onPressed: _busy ? null : () => context.go('/sign-in'),
-                                            child: const Text('Already have an account? Sign in'),
-                                        ),
-                                    ],
+                                    ),
                                 ),
                             ),
                         ),
@@ -189,14 +199,16 @@ class _AiNotice extends StatelessWidget {
     Widget build(BuildContext context) {
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
-        return Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-                color: colors.surfaceContainerHighest,
+        //A Material, not a coloured Container, so the checkbox row can draw its tap ripple
+        return Material(
+            color: colors.surfaceContainerHighest,
+            shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
-                border: missing ? Border.all(color: colors.error) : null,
+                side: missing ? BorderSide(color: colors.error) : BorderSide.none,
             ),
-            child: Column(
+            child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                     Row(
@@ -223,6 +235,7 @@ class _AiNotice extends StatelessWidget {
                             : null,
                     ),
                 ],
+                ),
             ),
         );
     }
