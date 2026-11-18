@@ -30,8 +30,19 @@ class ApiClient {
         return response.data;
     }
 
-    Future<dynamic> post(String path, {Object? data, ProgressCallback? onSendProgress}) async {
-        final response = await _dio.post<dynamic>(path, data: data, onSendProgress: onSendProgress);
+    //[timeout] replaces the usual wait for a reply, for requests the server works on for a long time
+    Future<dynamic> post(String path, {Object? data, ProgressCallback? onSendProgress, Duration? timeout}) async {
+        final response = await _dio.post<dynamic>(
+            path,
+            data: data,
+            onSendProgress: onSendProgress,
+            options: timeout == null ? null : Options(receiveTimeout: timeout),
+        );
+        return response.data;
+    }
+
+    Future<dynamic> patch(String path, {Object? data}) async {
+        final response = await _dio.patch<dynamic>(path, data: data);
         return response.data;
     }
 
@@ -135,6 +146,8 @@ String describeError(Object error) {
             final data = error.response?.data;
             final detail = data is Map ? data['detail'] : null;
             if (detail is String) return detail;
+            //A 404 without a message means the server has no such path, e.g. a feature it doesn't have yet
+            if (status == 404) return "Puffin's server can't do this yet. It will work once the server is updated.";
             return fieldErrors(error).values.firstOrNull ?? 'The server had a problem ($status). Please try again.';
         default:
             return 'Something went wrong. Please try again.';
