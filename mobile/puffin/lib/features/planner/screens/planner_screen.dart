@@ -45,7 +45,7 @@ class _PlanBodyState extends ConsumerState<_PlanBody> {
         if (date == null) return;
         setState(() => _building = true);
         try {
-            final weak = [for (final score in ref.read(weakTopicsProvider(course.id))) score.topic.id];
+            final weak = {for (final score in ref.read(weakTopicsProvider(course.id))) score.topic.id};
             await ref.read(planProvider(course.id).notifier).generate(date, weakTopicIds: weak);
         } catch (error) {
             if (mounted) {
@@ -56,15 +56,18 @@ class _PlanBodyState extends ConsumerState<_PlanBody> {
         }
     }
 
+    //The server needs at least a day to go and plans at most 52 weeks ahead. It counts days in UTC,
+    //which can be a day behind the phone, so the last date leaves a day spare.
     Future<DateTime?> _pickExamDate(DateTime? current) {
         final tomorrow = dateOnly(DateTime.now()).add(const Duration(days: 1));
-        final initial = current != null && current.isAfter(tomorrow) ? current : tomorrow.add(const Duration(days: 27));
+        final last = tomorrow.add(const Duration(days: 362));
+        final fits = current != null && !current.isBefore(tomorrow) && !current.isAfter(last);
         return showDatePicker(
             context: context,
             helpText: 'Exam or CAT date',
-            initialDate: initial,
+            initialDate: fits ? current : tomorrow.add(const Duration(days: 27)),
             firstDate: tomorrow,
-            lastDate: tomorrow.add(const Duration(days: 365)),
+            lastDate: last,
         );
     }
 
@@ -86,27 +89,18 @@ class _PlanBodyState extends ConsumerState<_PlanBody> {
             );
         }
 
-        if (plan == null) {
-            return EmptyState(
-                icon: Icons.event_outlined,
-                title: 'When is your exam?',
-                message: 'Pick the date of your exam or CAT and Puffin will spread the '
-                    '${course.topics.length} topics over the weeks you have left.',
-                actions: [
-                    FilledButton.icon(
-                        onPressed: _building ? null : () => _build(),
-                        icon: _building ? const _Spinner() : const Icon(Icons.event),
-                        label: Text(_building ? 'Building your plan…' : 'Pick exam date'),
-                    ),
-                ],
-            );
-        }
+        if (plan == null) return _NoPlan(course: course, building: _building, onBuild: _build);
 
         //Weak topics found since the plan was built
         final newWeak = [
             for (final score in weak)
                 if (!plan.weakTopicIds.contains(score.topic.id)) score,
         ];
+        //Finding topics again gives them new ids, and the exam date can be changed on another phone
+        final savedDate = course.examDate;
+        final outdated = (savedDate != null && dateOnly(savedDate) != dateOnly(plan.examDate)) ||
+            plan.items.any((item) => course.topic(item.topicId) == null);
+        final rebuildDate = savedDate ?? plan.examDate;
         return ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -116,11 +110,19 @@ class _PlanBodyState extends ConsumerState<_PlanBody> {
                     building: _building,
                     onChangeDate: () => _build(),
                 ),
-                if (newWeak.isNotEmpty)
-                    _WeakTopicsBanner(
-                        weak: newWeak,
-                        building: _building,
-                        onRebuild: () => _build(examDate: plan.examDate),
+                if (outdated)
+                    _Notice(
+                        text: 'Your topics or exam date changed since this plan was made.',
+                        action: 'Rebuild plan',
+                        onAction: _building ? null : () => _build(examDate: rebuildDate),
+                    ),
+                if (plan.warning != null) _Notice(text: plan.warning!, warning: true),
+                if (newWeak.isNotEmpty && !outdated)
+                    _Notice(
+                        text: 'Practice shows you need more time on ${_titles(newWeak)}. '
+                            'Rebuild your plan to move ${newWeak.length == 1 ? 'it' : 'them'} up.',
+                        action: 'Rebuild plan',
+                        onAction: _building ? null : () => _build(examDate: rebuildDate),
                     ),
                 for (final week in plan.weeks)
                     _WeekCard(
@@ -129,6 +131,51 @@ class _PlanBodyState extends ConsumerState<_PlanBody> {
                         onChanged: (item, value) =>
                             ref.read(planProgressProvider(course.id).notifier).setDone(item.id, value),
                     ),
+            ],
+        );
+    }
+
+    static String _titles(List<TopicScore> scores) => scores.map((score) => score.topic.title).join(', ');
+}
+
+//Before the first plan. When the unit already has an exam date, one tap builds the plan.
+class _NoPlan extends StatelessWidget {
+    const _NoPlan({required this.course, required this.building, required this.onBuild});
+
+    final Course course;
+    final bool building;
+    final Future<void> Function({DateTime? examDate}) onBuild;
+
+    @override
+    Widget build(BuildContext context) {
+        final saved = course.examDate;
+        final topics = '${course.topics.length} topics';
+        final buildLabel = Text(building ? 'Building your plan…' : 'Build plan');
+        if (saved != null && daysUntil(saved) >= 1) {
+            return EmptyState(
+                icon: Icons.event_available_outlined,
+                title: 'Build your study plan',
+                message: 'Your exam is on ${formatDay(saved)}. Puffin will spread the $topics over the weeks you have left.',
+                actions: [
+                    FilledButton.icon(
+                        onPressed: building ? null : () => onBuild(examDate: saved),
+                        icon: building ? const _Spinner() : const Icon(Icons.auto_awesome_outlined),
+                        label: buildLabel,
+                    ),
+                    TextButton(onPressed: building ? null : onBuild, child: const Text('Pick another date')),
+                ],
+            );
+        }
+        return EmptyState(
+            icon: Icons.event_outlined,
+            title: 'When is your exam?',
+            message: 'Pick the date of your exam or CAT and Puffin will spread the $topics over the weeks you have left.',
+            actions: [
+                FilledButton.icon(
+                    onPressed: building ? null : onBuild,
+                    icon: building ? const _Spinner() : const Icon(Icons.event),
+                    label: Text(building ? 'Building your plan…' : 'Pick exam date'),
+                ),
             ],
         );
     }
@@ -180,34 +227,30 @@ class _PlanHeader extends StatelessWidget {
     }
 }
 
-class _WeakTopicsBanner extends StatelessWidget {
-    const _WeakTopicsBanner({required this.weak, required this.building, required this.onRebuild});
+//A note above the weeks, with an optional button. Warnings use the error colours.
+class _Notice extends StatelessWidget {
+    const _Notice({required this.text, this.action, this.onAction, this.warning = false});
 
-    final List<TopicScore> weak;
-    final bool building;
-    final VoidCallback onRebuild;
+    final String text;
+    final String? action;
+    final VoidCallback? onAction;
+    final bool warning;
 
     @override
     Widget build(BuildContext context) {
         final colors = Theme.of(context).colorScheme;
         return Card(
-            color: colors.tertiaryContainer,
+            color: warning ? colors.errorContainer : colors.tertiaryContainer,
             child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        Text(
-                            'Practice shows you need more time on '
-                            '${weak.map((score) => score.topic.title).join(', ')}. '
-                            'Rebuild your plan to move ${weak.length == 1 ? 'it' : 'them'} up.',
-                            style: TextStyle(color: colors.onTertiaryContainer),
-                        ),
-                        const SizedBox(height: 12),
-                        FilledButton.tonal(
-                            onPressed: building ? null : onRebuild,
-                            child: const Text('Rebuild plan'),
-                        ),
+                        Text(text, style: TextStyle(color: warning ? colors.onErrorContainer : colors.onTertiaryContainer)),
+                        if (action != null) ...[
+                            const SizedBox(height: 12),
+                            FilledButton.tonal(onPressed: onAction, child: Text(action!)),
+                        ],
                     ],
                 ),
             ),
@@ -225,9 +268,16 @@ class _WeekCard extends StatelessWidget {
     @override
     Widget build(BuildContext context) {
         final theme = Theme.of(context);
+        final colors = theme.colorScheme;
         final today = DateTime.now();
         final isThisWeek = week.contains(today);
         final isPast = week.end.isBefore(dateOnly(today));
+        //Review and revision weeks always get their advice. A study week only needs it once it has no topics left.
+        final advice = week.kind != WeekKind.study
+            ? week.kind.advice
+            : week.items.isEmpty
+                ? 'Nothing new this week. Catch up on earlier topics or practise.'
+                : null;
         return Card(
             clipBehavior: Clip.antiAlias,
             child: ExpansionTile(
@@ -237,24 +287,23 @@ class _WeekCard extends StatelessWidget {
                 title: Row(
                     children: [
                         Text('Week ${week.number}', style: theme.textTheme.titleMedium),
+                        if (week.kind != WeekKind.study) ...[
+                            const SizedBox(width: 8),
+                            _Tag(label: week.kind.label, background: colors.secondaryContainer, foreground: colors.onSecondaryContainer),
+                        ],
                         if (isThisWeek) ...[
                             const SizedBox(width: 8),
-                            Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                    color: theme.colorScheme.primaryContainer,
-                                    borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                    'This week',
-                                    style: theme.textTheme.labelMedium?.copyWith(color: theme.colorScheme.onPrimaryContainer),
-                                ),
-                            ),
+                            _Tag(label: 'This week', background: colors.primaryContainer, foreground: colors.onPrimaryContainer),
                         ],
                     ],
                 ),
                 subtitle: Text(formatRange(week.start, week.end)),
                 children: [
+                    if (advice != null)
+                        ListTile(
+                            leading: Icon(Icons.lightbulb_outline, color: colors.onSurfaceVariant),
+                            title: Text(advice),
+                        ),
                     for (final item in week.items)
                         CheckboxListTile(
                             value: done.contains(item.id),
@@ -265,7 +314,7 @@ class _WeekCard extends StatelessWidget {
                             secondary: item.weak
                                 ? Tooltip(
                                     message: 'Weak topic, moved up',
-                                    child: Icon(Icons.trending_up, color: theme.colorScheme.error),
+                                    child: Icon(Icons.trending_up, color: colors.error),
                                 )
                                 : null,
                         ),
@@ -273,6 +322,22 @@ class _WeekCard extends StatelessWidget {
             ),
         );
     }
+}
+
+//A small label next to the week number
+class _Tag extends StatelessWidget {
+    const _Tag({required this.label, required this.background, required this.foreground});
+
+    final String label;
+    final Color background;
+    final Color foreground;
+
+    @override
+    Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(color: background, borderRadius: BorderRadius.circular(8)),
+        child: Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(color: foreground)),
+    );
 }
 
 class _Spinner extends StatelessWidget {
