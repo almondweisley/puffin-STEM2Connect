@@ -3,6 +3,12 @@
 class Endpoints {
     Endpoints._();//private constructor, this class holds only static values
 
+    //Accounts. Only these work without a login token.
+    static const register = '/auth/register/';
+    static const login = '/auth/login/';
+    static const refreshToken = '/auth/refresh/';
+    static const me = '/auth/me/';
+
     static const courses = '/courses/';
     static String course(String courseId) => '/courses/$courseId/';
     static String courseFiles(String courseId) => '/courses/$courseId/files/';
