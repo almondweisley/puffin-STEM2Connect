@@ -20,7 +20,7 @@ class PuffinApp extends ConsumerWidget {
             title: "Puffin",
             debugShowCheckedModeBanner: false, //Hides the debug ribbon
             theme: AppTheme.light,
-            routerConfig: appRouter,
+            routerConfig: ref.watch(routerProvider),
         );
     }
 }
