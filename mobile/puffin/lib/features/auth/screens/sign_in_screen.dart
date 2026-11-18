@@ -62,61 +62,66 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         child: Form(
                             key: _form,
                             child: AutofillGroup(
-                                child: ListView(
-                                    shrinkWrap: true,
+                                //Not a ListView: on a small screen with the keyboard up, it would drop the
+                                //fields scrolled off screen, and the form only checks fields that exist
+                                child: SingleChildScrollView(
                                     padding: const EdgeInsets.all(24),
-                                    children: [
-                                        Icon(Icons.school_outlined, size: 56, color: theme.colorScheme.primary),
-                                        const SizedBox(height: 12),
-                                        Text('Puffin', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
-                                        const SizedBox(height: 4),
-                                        const Text('Sign in to see your units, plans and practice.', textAlign: TextAlign.center),
-                                        const SizedBox(height: 32),
-                                        TextFormField(
-                                            controller: _email,
-                                            enabled: !_busy,
-                                            keyboardType: TextInputType.emailAddress,
-                                            autofillHints: const [AutofillHints.email],
-                                            textInputAction: TextInputAction.next,
-                                            validator: (value) => (value ?? '').trim().isEmpty ? 'Enter your email' : null,
-                                            decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
-                                        ),
-                                        const SizedBox(height: 12),
-                                        TextFormField(
-                                            controller: _password,
-                                            enabled: !_busy,
-                                            obscureText: !_showPassword,
-                                            autofillHints: const [AutofillHints.password],
-                                            textInputAction: TextInputAction.done,
-                                            onFieldSubmitted: (_) => _submit(),
-                                            validator: (value) => (value ?? '').isEmpty ? 'Enter your password' : null,
-                                            decoration: InputDecoration(
-                                                labelText: 'Password',
-                                                border: const OutlineInputBorder(),
-                                                suffixIcon: IconButton(
-                                                    tooltip: _showPassword ? 'Hide password' : 'Show password',
-                                                    icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-                                                    onPressed: () => setState(() => _showPassword = !_showPassword),
+                                    child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                                        children: [
+                                            Icon(Icons.school_outlined, size: 56, color: theme.colorScheme.primary),
+                                            const SizedBox(height: 12),
+                                            Text('Puffin', textAlign: TextAlign.center, style: theme.textTheme.headlineMedium),
+                                            const SizedBox(height: 4),
+                                            const Text('Sign in to see your units, plans and practice.', textAlign: TextAlign.center),
+                                            const SizedBox(height: 32),
+                                            TextFormField(
+                                                controller: _email,
+                                                enabled: !_busy,
+                                                keyboardType: TextInputType.emailAddress,
+                                                autofillHints: const [AutofillHints.email],
+                                                textInputAction: TextInputAction.next,
+                                                validator: (value) => (value ?? '').trim().isEmpty ? 'Enter your email' : null,
+                                                decoration: const InputDecoration(labelText: 'Email', border: OutlineInputBorder()),
+                                            ),
+                                            const SizedBox(height: 12),
+                                            TextFormField(
+                                                controller: _password,
+                                                enabled: !_busy,
+                                                obscureText: !_showPassword,
+                                                autofillHints: const [AutofillHints.password],
+                                                textInputAction: TextInputAction.done,
+                                                onFieldSubmitted: (_) => _submit(),
+                                                validator: (value) => (value ?? '').isEmpty ? 'Enter your password' : null,
+                                                decoration: InputDecoration(
+                                                    labelText: 'Password',
+                                                    border: const OutlineInputBorder(),
+                                                    suffixIcon: IconButton(
+                                                        tooltip: _showPassword ? 'Hide password' : 'Show password',
+                                                        icon: Icon(_showPassword ? Icons.visibility_off_outlined : Icons.visibility_outlined),
+                                                        onPressed: () => setState(() => _showPassword = !_showPassword),
+                                                    ),
                                                 ),
                                             ),
-                                        ),
-                                        if (_error != null) ...[
-                                            const SizedBox(height: 12),
-                                            Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                                            if (_error != null) ...[
+                                                const SizedBox(height: 12),
+                                                Text(_error!, style: TextStyle(color: theme.colorScheme.error)),
+                                            ],
+                                            const SizedBox(height: 24),
+                                            FilledButton(
+                                                onPressed: _busy ? null : _submit,
+                                                child: _busy
+                                                    ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                                                    : const Text('Sign in'),
+                                            ),
+                                            const SizedBox(height: 8),
+                                            TextButton(
+                                                onPressed: _busy ? null : () => context.go('/sign-up'),
+                                                child: const Text('New to Puffin? Create an account'),
+                                            ),
                                         ],
-                                        const SizedBox(height: 24),
-                                        FilledButton(
-                                            onPressed: _busy ? null : _submit,
-                                            child: _busy
-                                                ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                                                : const Text('Sign in'),
-                                        ),
-                                        const SizedBox(height: 8),
-                                        TextButton(
-                                            onPressed: _busy ? null : () => context.go('/sign-up'),
-                                            child: const Text('New to Puffin? Create an account'),
-                                        ),
-                                    ],
+                                    ),
                                 ),
                             ),
                         ),
