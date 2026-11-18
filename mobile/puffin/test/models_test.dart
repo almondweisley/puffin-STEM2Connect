@@ -7,17 +7,27 @@ import 'package:puffin/features/tutor/models/chat_message.dart';
 
 void main() {
     group('Course', () {
+        //The unit as the backend sends it, with files from /documents/ and topics from /topics/ added
         final json = {
             'id': 12,
             'code': 'MAT 121',
-            'title': 'Calculus I',
+            'name': 'Calculus I',
             'exam_date': '2026-11-28',
+            'created_at': '2026-11-01T08:00:00Z',
             'files': [
-                {'id': 3, 'name': 'Outline.pdf', 'kind': 'outline', 'pages': 2},
-                {'id': 4, 'name': 'Paper 2025.pdf', 'kind': 'past_paper', 'pages': 4},
+                {'id': 3, 'course': 12, 'original_name': 'Outline.pdf', 'kind': 'outline', 'file_type': 'pdf', 'page_count': 2, 'status': 'ready', 'error_message': ''},
+                {
+                    'id': 4,
+                    'course': 12,
+                    'original_name': 'Paper 2025.pdf',
+                    'kind': 'past_paper',
+                    'page_count': 0,
+                    'status': 'failed',
+                    'error_message': 'This PDF is password-protected. Remove the password and upload it again.',
+                },
             ],
             'topics': [
-                {'id': 7, 'title': 'Limits', 'summary': 'Limits and continuity'},
+                {'id': 7, 'order': 1, 'title': 'Limits', 'description': 'Limits and continuity'},
             ],
         };
 
@@ -28,7 +38,9 @@ void main() {
             expect(course.displayName, 'MAT 121 · Calculus I');
             expect(course.examDate, DateTime(2026, 11, 28));
             expect([for (final file in course.files) file.kind], [FileKind.outline, FileKind.pastPaper]);
-            expect(course.topic('7')?.title, 'Limits');
+            expect([for (final file in course.files) file.status], [FileStatus.ready, FileStatus.failed]);
+            expect(course.files.last.error, startsWith('This PDF is password-protected.'));
+            expect(course.topic('7')?.summary, 'Limits and continuity');
         });
 
         test('survives a save and load on the phone', () {
