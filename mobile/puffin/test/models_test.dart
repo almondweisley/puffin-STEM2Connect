@@ -74,26 +74,34 @@ void main() {
         });
     });
 
-    test('StudyPlan lists the topics it moved up as weak', () {
+    test('StudyPlan reads the server format and survives a save on the phone', () {
+        //GET /api/courses/12/plan/ has no course id in it
         final plan = StudyPlan.fromJson({
-            'course_id': 12,
             'exam_date': '2026-11-28',
+            'days_left': 26,
+            'weeks_left': 4,
+            'warning': null,
             'weeks': [
                 {
-                    'number': 1,
+                    'week': 1,
                     'start_date': '2026-11-02',
                     'end_date': '2026-11-08',
-                    'items': [
-                        {'id': 'a', 'topic_id': 7, 'title': 'Limits', 'task': 'Redo questions', 'weak': true},
-                        {'id': 'b', 'topic_id': 8, 'title': 'Derivatives', 'task': 'Read notes'},
+                    'kind': 'study',
+                    'topics': [
+                        {'id': 7, 'title': 'Limits'},
+                        {'id': 8, 'title': 'Derivatives'},
                     ],
                 },
+                {'week': 2, 'start_date': '2026-11-09', 'end_date': '2026-11-15', 'kind': 'revision', 'topics': []},
             ],
-        });
+        }, courseId: '12');
 
-        expect(plan.weakTopicIds, {'7'});
-        expect(plan.weeks.single.contains(DateTime(2026, 11, 8, 23)), isTrue);
-        expect(plan.weeks.single.contains(DateTime(2026, 11, 9)), isFalse);
+        expect(plan.courseId, '12');
+        expect([for (final week in plan.weeks) week.kind], [WeekKind.study, WeekKind.revision]);
+        expect([for (final item in plan.items) item.id], ['7', '8']);
+        expect(plan.weeks.first.contains(DateTime(2026, 11, 8, 23)), isTrue);
+        expect(plan.weeks.first.contains(DateTime(2026, 11, 9)), isFalse);
+        expect(StudyPlan.fromJson(plan.toJson()).toJson(), plan.toJson());
     });
 
     test('Question reads multiple choice and short answer types', () {
