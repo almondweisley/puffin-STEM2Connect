@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/api/api_client.dart';
+import '../../../core/storage/sync_service.dart';
 import '../../../core/utils/dates.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/sync_button.dart';
+import '../../auth/providers/auth_provider.dart';
 import '../models/course.dart';
 import '../providers/courses_provider.dart';
 
@@ -60,7 +62,7 @@ class CoursesScreen extends ConsumerWidget {
         return Scaffold(
             appBar: AppBar(
                 title: const Text('My Courses'),
-                actions: const [SyncButton()],
+                actions: const [SyncButton(), _AccountMenu()],
             ),
             floatingActionButton: list != null && list.isNotEmpty
                 ? FloatingActionButton.extended(
@@ -71,6 +73,52 @@ class CoursesScreen extends ConsumerWidget {
                 : null,
             body: body,
         );
+    }
+}
+
+//Who is signed in, and signing out
+class _AccountMenu extends ConsumerWidget {
+    const _AccountMenu();
+
+    @override
+    Widget build(BuildContext context, WidgetRef ref) {
+        final account = ref.watch(authProvider);
+        return PopupMenuButton<void>(
+            tooltip: 'Account',
+            icon: const Icon(Icons.account_circle_outlined),
+            itemBuilder: (context) => [
+                PopupMenuItem(
+                    enabled: false,
+                    child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(account?.email ?? 'Signed in'),
+                        subtitle: account == null || account.university.isEmpty ? null : Text(account.university),
+                    ),
+                ),
+                const PopupMenuDivider(),
+                PopupMenuItem(onTap: () => _signOut(context, ref), child: const Text('Sign out')),
+            ],
+        );
+    }
+
+    Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+        final pending = ref.read(pendingSyncProvider).value ?? 0;
+        final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+                title: const Text('Sign out?'),
+                content: Text(
+                    'This removes everything Puffin saved on this phone. Your units come back when you sign in again, '
+                    'but tutor chats, ticked-off tasks and practice history are only kept on this phone.'
+                    '${pending == 0 ? '' : ' $pending ${pending == 1 ? "change hasn't" : "changes haven't"} synced yet.'}',
+                ),
+                actions: [
+                    TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')),
+                    FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Sign out')),
+                ],
+            ),
+        );
+        if (confirmed ?? false) await ref.read(authProvider.notifier).signOut();
     }
 }
 
