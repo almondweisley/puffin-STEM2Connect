@@ -11,11 +11,14 @@ import 'package:puffin/features/auth/data/auth_repository.dart';
 
 //Answers requests with the given handlers. With no handler it behaves as if the phone is offline.
 class FakeApi extends ApiClient {
-    FakeApi({this.onGet, this.onPost}) : super(baseUrl: 'http://puffin.test/api');
+    FakeApi({this.onGet, this.onPost, this.onPatch}) : super(baseUrl: 'http://puffin.test/api');
 
     Object? Function(String path)? onGet;
     Object? Function(String path, Object? data)? onPost;
+    Object? Function(String path, Object? data)? onPatch;
     final posted = <String>[];
+    final patched = <String>[];
+    final deleted = <String>[];
 
     @override
     Future<dynamic> get(String path, {Map<String, dynamic>? query}) async {
@@ -24,14 +27,21 @@ class FakeApi extends ApiClient {
     }
 
     @override
-    Future<dynamic> post(String path, {Object? data, ProgressCallback? onSendProgress}) async {
+    Future<dynamic> post(String path, {Object? data, ProgressCallback? onSendProgress, Duration? timeout}) async {
         posted.add(path);
         if (onPost == null) throw offline(path);
         return onPost!(path, data);
     }
 
     @override
-    Future<void> delete(String path) async {}
+    Future<dynamic> patch(String path, {Object? data}) async {
+        patched.add(path);
+        if (onPatch == null) throw offline(path);
+        return onPatch!(path, data);
+    }
+
+    @override
+    Future<void> delete(String path) async => deleted.add(path);
 }
 
 DioException offline(String path) =>
