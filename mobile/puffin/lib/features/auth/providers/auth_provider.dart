@@ -25,7 +25,7 @@ class AuthController extends Notifier<Account?> {
         _resetStudyState();
         await _repo.startSession(email, tokens);
         state = _repo.account;
-        unawaited(_loadAccount());
+        unawaited(loadAccount());
     }
 
     Future<void> signUp({required String email, required String password, required String university}) async {
@@ -38,13 +38,19 @@ class AuthController extends Notifier<Account?> {
         state = null;
     }
 
-    Future<void> _loadAccount() async {
+    //Gets the latest copy from the server, e.g. a university changed on another phone
+    Future<void> loadAccount() async {
         try {
             final account = await _repo.fetchAccount();
             if (ref.mounted) state = account;
         } catch (_) {
-            //Only the account menu shows the university, so it can wait until the next sign in
+            //Offline, so the profile keeps showing the copy saved on the phone
         }
+    }
+
+    Future<void> updateUniversity(String university) async {
+        final account = await _repo.updateUniversity(university);
+        if (ref.mounted) state = account;
     }
 
     //Screens keep their data in memory, so they start again from what is now saved on the phone
