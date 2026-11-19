@@ -1,3 +1,5 @@
+import logging
+import time 
 from functools import lru_cache
 from pathlib import Path
 
@@ -6,10 +8,13 @@ from django.conf import settings
 from google import genai
 from google.genai import errors, types
 
+logger = logging.getLogger(__name__)
+
 TIMEOUT_SECONDS = 60
 PROMPTS_DIR = Path(__file__).resolve().parent / "prompts"
 BUSY_MESSAGE = "The AI is busy right now. Please try again in a minute."
-
+MAX_ROUNDS = 2  # try the models, wait, then try them once more
+RETRY_DELAY_SECONDS = 2
 
 class AIUnavailableError(Exception):
     """Gemini couldn't answer. The message is safe to show to the student."""
@@ -34,6 +39,11 @@ def _models_to_try():
     return [m for i, m in enumerate(models) if m and m not in models[:i]]
 
 
+def _log_failure(model, exc):
+    """Record why a model failed. Never log the prompt or the student's text."""
+    logger.warning("Gemini model %s failed: %s: %s", model, type(exc).__name__, str(exc)[:200])
+
+
 def generate(contents, system_instruction=None, json_output=False, temperature=None):
     """Send `contents` to Gemini and return the reply as text."""
     config_options = {}
@@ -46,27 +56,42 @@ def generate(contents, system_instruction=None, json_output=False, temperature=N
     config = types.GenerateContentConfig(**config_options)
 
     last_error = None
-    for model in _models_to_try():
-        try:
-            response = _get_client().models.generate_content(
-                model=model, contents=contents, config=config
-            )
-        except errors.ServerError as exc:
-            last_error = exc
-            continue
-        except errors.ClientError as exc:
-            if exc.code == 429:
+    for attempt in range(MAX_ROUNDS):
+        overloaded = False  # did a model fail only because Google was busy?
+        for model in _models_to_try():
+            try:
+                response = _get_client().models.generate_content(
+                    model=model, contents=contents, config=config
+                )
+            except errors.ServerError as exc:
+                _log_failure(model, exc)
+                last_error = exc
+                overloaded = True
+                continue
+            except errors.ClientError as exc:
+                if exc.code == 429:
+                    _log_failure(model, exc)
+                    last_error = exc
+                    overloaded = True
+                    continue
+                raise
+            except httpx.TimeoutException as exc:
+                _log_failure(model, exc)
                 last_error = exc
                 continue
-            raise
-        except httpx.TimeoutException as exc:
-            last_error = exc
-            continue
 
-        text = (response.text or "").strip()
-        if text:
-            return text
-        last_error = RuntimeError(f"{model} returned an empty reply")
+            text = (response.text or "").strip()
+            if text:
+                return text
+            reason = ""
+            if getattr(response, "candidates", None):
+                reason = f" (finish reason: {response.candidates[0].finish_reason})"
+            last_error = RuntimeError(f"{model} returned an empty reply{reason}")
+            _log_failure(model, last_error)
+
+        if not overloaded or attempt == MAX_ROUNDS - 1:
+            break
+        time.sleep(RETRY_DELAY_SECONDS)
 
     raise AIUnavailableError(BUSY_MESSAGE) from last_error
 

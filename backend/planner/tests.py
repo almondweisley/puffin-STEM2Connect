@@ -77,22 +77,22 @@ class BuildPlanTests(SimpleTestCase):
             build_plan(make_topics(3), date(2027, 11, 17), TODAY)
 
     def test_heavy_plan_has_a_warning_but_is_still_built(self):
-        # 30 topics over 3 study weeks = 10 topics in each week.
-        plan = build_plan(make_topics(30), date(2026, 12, 15), TODAY)
-        self.assertIn("10", plan["warning"])
-        self.assertEqual([len(w["topics"]) for w in plan["weeks"]], [10, 10, 10, 0])
+        # 36 topics over 3 study weeks = 12 topics in each week (limit is 10).
+        plan = build_plan(make_topics(36), date(2026, 12, 15), TODAY)
+        self.assertIn("12", plan["warning"])
+        self.assertEqual([len(w["topics"]) for w in plan["weeks"]], [12, 12, 12, 0])
 
     def test_light_plan_has_no_warning(self):
         plan = build_plan(make_topics(12), date(2026, 12, 15), TODAY)
         self.assertIsNone(plan["warning"])
 
-    def test_warning_boundary_is_six_topics_in_a_week(self):
-        # 18 topics over 3 study weeks = 6, 6, 6: no warning.
-        plan = build_plan(make_topics(18), date(2026, 12, 15), TODAY)
+    def test_warning_boundary_is_ten_topics_in_a_week(self):
+        # 30 topics over 3 study weeks = 10, 10, 10: no warning.
+        plan = build_plan(make_topics(30), date(2026, 12, 15), TODAY)
         self.assertIsNone(plan["warning"])
-        # 19 topics = 7, 6, 6: the busiest week has 7, so it warns.
-        plan = build_plan(make_topics(19), date(2026, 12, 15), TODAY)
-        self.assertIn("7", plan["warning"])
+        # 31 topics = 11, 10, 10: the busiest week has 11, so it warns.
+        plan = build_plan(make_topics(31), date(2026, 12, 15), TODAY)
+        self.assertIn("11", plan["warning"])
 
 
 class CoursePlanApiTests(APITestCase):
