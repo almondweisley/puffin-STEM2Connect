@@ -59,6 +59,14 @@ class AuthRepository {
         return account;
     }
 
+    //Only the University can change. The email is what the student signs in with
+    Future<Account> updateUniversity(String university) async{
+      final data = await _api.patch(Endpoints.me, data: {'university': university.trim()});
+      final account = Account.fromJson(data as Map<String, dynamic>);
+      await _db.write(Boxes.settings, _accountKey, account.toJson());
+      return account;
+    }
+
     //Removes everything saved on the phone, including the login tokens
     Future<void> clearLocalData() async {
         for (final name in Boxes.all) {
