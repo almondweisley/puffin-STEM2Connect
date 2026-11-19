@@ -152,7 +152,6 @@ MAILERS = {
     },
 }
 
-
 REST_FRAMEWORK= {
     "DEFAULT_AUTHENTICATION_CLASSES": (
         "rest_framework_simplejwt.authentication.JWTAuthentication",
@@ -160,6 +159,10 @@ REST_FRAMEWORK= {
     "DEFAULT_PERMISSION_CLASSES": (
         "rest_framework.permissions.IsAuthenticated",
     ),
+    "DEFAULT_THROTTLE_RATES": {
+        "ask_burst": "6/min",
+        "ask_daily": "150/day",
+    },
 }
 
 SIMPLE_JWT= {

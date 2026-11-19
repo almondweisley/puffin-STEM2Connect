@@ -34,13 +34,15 @@ def _models_to_try():
     return [m for i, m in enumerate(models) if m and m not in models[:i]]
 
 
-def generate(contents, system_instruction=None, json_output=False):
+def generate(contents, system_instruction=None, json_output=False, temperature=None):
     """Send `contents` to Gemini and return the reply as text."""
     config_options = {}
     if system_instruction:
         config_options["system_instruction"] = system_instruction
     if json_output:
         config_options["response_mime_type"] = "application/json"
+    if temperature is not None:
+        config_options["temperature"] = temperature
     config = types.GenerateContentConfig(**config_options)
 
     last_error = None
@@ -67,7 +69,6 @@ def generate(contents, system_instruction=None, json_output=False):
         last_error = RuntimeError(f"{model} returned an empty reply")
 
     raise AIUnavailableError(BUSY_MESSAGE) from last_error
-
 
 def ocr_image(image_bytes, mime_type):
     """Return the text in an image ('' if there is none)."""
