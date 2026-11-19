@@ -232,5 +232,41 @@ void main() {
             expect(find.text(_signInMessage), findsOneWidget);
             expect(db.box(Boxes.courses).isEmpty, isTrue);
         });
+
+        testWidgets('the profile shows who is signed in and saves a new university', (tester) async {
+            await tester.runAsync(() => signInForTests(db));
+            final api = FakeApi(
+                onGet: (path) => path == Endpoints.me
+                    ? {'email': 'student@uni.ac.ke', 'university': 'Strathmore University'}
+                    : <Object>[],
+                onPatch: (path, data) => {'email': 'student@uni.ac.ke', 'university': (data! as Map)['university']},
+            );
+            await openApp(tester, api);
+
+            await tester.tap(find.byTooltip('Account'));
+            await tester.pumpAndSettle();
+
+            expect(find.text('student@uni.ac.ke'), findsOneWidget);
+            expect(find.text('Strathmore University'), findsOneWidget);
+
+            await tester.enterText(find.widgetWithText(TextFormField, 'University'), 'University of Nairobi');
+            await tapButton(tester, 'Save');
+
+            expect(api.patched, [Endpoints.me]);
+            expect(find.text('University saved.'), findsOneWidget);
+        });
+
+        testWidgets('saving the profile offline says so and keeps what was typed', (tester) async {
+            await tester.runAsync(() => signInForTests(db));
+            await openApp(tester, FakeApi());
+
+            await tester.tap(find.byTooltip('Account'));
+            await tester.pumpAndSettle();
+            await tester.enterText(find.widgetWithText(TextFormField, 'University'), 'University of Nairobi');
+            await tapButton(tester, 'Save');
+
+            expect(find.text("Can't reach Puffin. Check your data or Wi-Fi and try again."), findsOneWidget);
+            expect(find.text('University of Nairobi'), findsOneWidget);
+        });
     });
 }
