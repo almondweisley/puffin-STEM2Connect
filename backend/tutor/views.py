@@ -3,12 +3,16 @@ from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from ai.gemini_client import AIUnavailableError
+from ai.gemini_client import AIBlockedError, AIUnavailableError
 from courses.models import Course
 
 from .serializers import AskSerializer
 from .services.answerer import AnswerError, NoNotesError, answer_question
 from .throttles import AskBurstThrottle, AskDailyThrottle
+
+# The request is valid, but the AI refuses to answer it. 422 is used (not 400) so the
+# app can tell "reword your question" apart from "fix your request" (400).
+HTTP_422_BLOCKED = 422
 
 
 class AskView(APIView):
@@ -28,6 +32,8 @@ class AskView(APIView):
             )
         except NoNotesError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except AIBlockedError as exc:  # must come before AIUnavailableError (its parent)
+            return Response({"detail": str(exc)}, status=HTTP_422_BLOCKED)
         except (AnswerError, AIUnavailableError) as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
         return Response(result)

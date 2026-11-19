@@ -6,7 +6,7 @@ from django.core.cache import cache
 from django.urls import reverse
 from rest_framework.test import APITestCase
 
-from ai.gemini_client import AIUnavailableError
+from ai.gemini_client import AIBlockedError, AIUnavailableError
 from courses.models import Course
 from tutor.services.answerer import AnswerError, NoNotesError
 
@@ -92,6 +92,16 @@ class AskApiTests(APITestCase):
                 response, _ = self.post({"question": "What is an alkene?"}, side_effect=error)
                 self.assertEqual(response.status_code, 503)
                 self.assertEqual(response.data["detail"], str(error))
+
+    def test_blocked_question_gives_422_not_503(self):
+        # AIBlockedError is a kind of AIUnavailableError, but it must not become a 503:
+        # retrying a refused question never helps, and the app shows a different message.
+        response, _ = self.post(
+            {"question": "What is an alkene?"},
+            side_effect=AIBlockedError("The AI can't answer this question."),
+        )
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(response.data["detail"], "The AI can't answer this question.")
 
     def test_other_users_course_gives_404_and_never_calls_the_tutor(self):
         bobs_course = Course.objects.create(owner=self.bob, name="Bob's course")

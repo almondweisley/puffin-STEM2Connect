@@ -5,11 +5,35 @@ from django.test import SimpleTestCase
 from google.genai import errors
 
 from ai import gemini_client
-from ai.gemini_client import AIUnavailableError, BUSY_MESSAGE, RETRY_DELAY_SECONDS
+from ai.gemini_client import (
+    BLOCKED_MESSAGE,
+    BUSY_MESSAGE,
+    RETRY_DELAY_SECONDS,
+    AIBlockedError,
+    AIUnavailableError,
+)
 
 
-def reply(text):
-    return mock.Mock(text=text, candidates=[])
+def reply(text, finish_reason="STOP"):
+    return mock.Mock(
+        text=text,
+        candidates=[mock.Mock(finish_reason=finish_reason)] if text else [],
+        prompt_feedback=None,
+    )
+
+
+def cut_off(finish_reason="SAFETY"):
+    """A reply with no text because Gemini stopped for this reason."""
+    return mock.Mock(
+        text="", candidates=[mock.Mock(finish_reason=finish_reason)], prompt_feedback=None
+    )
+
+
+def prompt_blocked(block_reason="SAFETY"):
+    """Gemini refused the question itself, so there are no candidates."""
+    return mock.Mock(
+        text=None, candidates=[], prompt_feedback=mock.Mock(block_reason=block_reason)
+    )
 
 
 def overloaded():
@@ -72,6 +96,7 @@ class GenerateTests(SimpleTestCase):
         with self.assertRaises(AIUnavailableError) as caught:
             self.run_generate(overloaded(), overloaded(), overloaded(), overloaded())
         self.assertEqual(str(caught.exception), BUSY_MESSAGE)
+        self.assertNotIsInstance(caught.exception, AIBlockedError)
         self.assertEqual(len(self.calls), 4)
         self.sleep.assert_called_once_with(RETRY_DELAY_SECONDS)
 
@@ -98,3 +123,40 @@ class GenerateTests(SimpleTestCase):
             self.run_generate(bad_request())
         self.assertEqual(len(self.calls), 1)  # no fallback, no retry
         self.sleep.assert_not_called()
+
+
+class BlockedAnswerTests(GenerateTests.__mro__[1]):
+    """A refusal is not 'busy': it must be reported as blocked, and never retried."""
+
+    def setUp(self):
+        for patcher in (
+            mock.patch.object(gemini_client, "_models_to_try", return_value=["primary", "fallback"]),
+            mock.patch("ai.gemini_client.time.sleep"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.sleep = gemini_client.time.sleep
+
+    run_generate = GenerateTests.run_generate
+
+    def test_safety_stop_raises_blocked_error_at_once(self):
+        with self.assertRaises(AIBlockedError) as caught:
+            self.run_generate(cut_off("SAFETY"))
+        self.assertEqual(str(caught.exception), BLOCKED_MESSAGE)
+        self.assertEqual(len(self.calls), 1)  # no fallback model
+        self.sleep.assert_not_called()  # no retry
+
+    def test_blocked_question_is_detected_too(self):
+        with self.assertRaises(AIBlockedError):
+            self.run_generate(prompt_blocked("PROHIBITED_CONTENT"))
+        self.assertEqual(len(self.calls), 1)
+
+    def test_blocked_error_is_still_an_unavailable_error(self):
+        # Old code that catches AIUnavailableError (OCR, topics) keeps working.
+        self.assertTrue(issubclass(AIBlockedError, AIUnavailableError))
+
+    def test_empty_reply_with_a_normal_finish_reason_is_not_a_block(self):
+        with self.assertRaises(AIUnavailableError) as caught:
+            self.run_generate(cut_off("STOP"), cut_off("STOP"))
+        self.assertNotIsInstance(caught.exception, AIBlockedError)
+        self.assertEqual(str(caught.exception), BUSY_MESSAGE)
