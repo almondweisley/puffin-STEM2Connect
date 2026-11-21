@@ -30,7 +30,7 @@ class TutorChat extends Notifier<TutorState> {
         final before = state.messages;
         state = TutorState(messages: [...before, ChatMessage.student(question)], waiting: true);
         try {
-            final reply = await _repo.ask(courseId, question, hintFirst: ref.read(hintFirstProvider), history: before);
+            final reply = await _repo.ask(courseId, question, hint: ref.read(hintFirstProvider));
             _save([...state.messages, reply]);
         } catch (_) {
             state = TutorState(messages: before);
@@ -38,9 +38,28 @@ class TutorChat extends Notifier<TutorState> {
         }
     }
 
-    void showAnswer(int index) {
+    //After a hint, asks the same question again for the full answer. Errors are rethrown.
+    Future<void> showAnswer(int index) async {
+        if (index >= state.messages.length) return;
+        final message = state.messages[index];
+        //Replies saved by older versions already hold the answer
+        if (message.text.isNotEmpty || message.question.isEmpty) {
+            _replace(index, message.showAnswer());
+            return;
+        }
+        state = TutorState(messages: state.messages, waiting: true);
+        try {
+            final full = await _repo.ask(courseId, message.question, hint: false);
+            _replace(index, message.withAnswer(full));
+        } catch (_) {
+            state = TutorState(messages: state.messages);
+            rethrow;
+        }
+    }
+
+    void _replace(int index, ChatMessage message) {
         final messages = [...state.messages];
-        messages[index] = messages[index].showAnswer();
+        if (index < messages.length) messages[index] = message;
         _save(messages);
     }
 
