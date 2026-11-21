@@ -60,7 +60,14 @@ class CoursesScreen extends ConsumerWidget {
         return Scaffold(
             appBar: AppBar(
                 title: const Text('My Courses'),
-                actions: const [SyncButton()],
+                actions: [
+                    const SyncButton(),
+                    IconButton(
+                        tooltip: 'Account',
+                        icon: const Icon(Icons.account_circle_outlined),
+                        onPressed: () => context.push('/profile'),
+                    ),
+                ],
             ),
             floatingActionButton: list != null && list.isNotEmpty
                 ? FloatingActionButton.extended(

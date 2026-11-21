@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/utils/dates.dart';
 import '../../courses/providers/courses_provider.dart';
 import '../data/planner_repository.dart';
 import '../models/study_plan.dart';
@@ -16,11 +17,13 @@ class PlanNotifier extends Notifier<StudyPlan?> {
     @override
     StudyPlan? build() => ref.read(plannerRepositoryProvider).cached(courseId);
 
-    Future<void> generate(DateTime examDate, {List<String> weakTopicIds = const []}) async {
-        final plan = await ref
-            .read(plannerRepositoryProvider)
-            .generate(courseId, examDate: examDate, weakTopicIds: weakTopicIds);
-        await ref.read(coursesProvider.notifier).setExamDate(courseId, plan.examDate);
+    //The server plans from the exam date saved on the unit, so a new date is saved there first
+    Future<void> generate(DateTime examDate, {Set<String> weakTopicIds = const {}}) async {
+        final saved = ref.read(courseProvider(courseId))?.examDate;
+        if (saved == null || dateOnly(saved) != dateOnly(examDate)) {
+            await ref.read(coursesProvider.notifier).setExamDate(courseId, examDate);
+        }
+        final plan = await ref.read(plannerRepositoryProvider).fetch(courseId, weakTopicIds: weakTopicIds);
         if (ref.mounted) state = plan;
     }
 }

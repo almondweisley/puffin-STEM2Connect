@@ -35,27 +35,43 @@ class CoursesNotifier extends AsyncNotifier<List<Course>> {
         return course;
     }
 
+    //The new file is the last one in the returned course's files
     Future<Course> upload(Course course, UploadFile file, {void Function(double progress)? onProgress}) async {
         final uploaded = await _repo.upload(course.id, file, onProgress: onProgress);
-        final updated = course.copyWith(files: [...course.files, uploaded]);
+        final current = byId(course.id) ?? course;
+        final updated = current.copyWith(files: [...current.files, uploaded]);
         await _repo.save(updated);
         _put(updated);
         return updated;
     }
 
-    Future<Course> findTopics(String courseId) async {
-        final course = await _repo.extractTopics(courseId);
-        _put(course);
-        return course;
-    }
-
-    //Keeps the course list in step after the plan sets a new exam date
-    Future<void> setExamDate(String courseId, DateTime examDate) async {
-        final course = byId(courseId);
-        if (course == null) return;
-        final updated = course.copyWith(examDate: examDate);
+    Future<Course> removeFile(Course course, CourseFile file) async {
+        await _repo.deleteFile(file.id);
+        final current = byId(course.id) ?? course;
+        final updated = current.copyWith(files: [
+            for (final existing in current.files)
+                if (existing.id != file.id) existing,
+        ]);
         await _repo.save(updated);
         _put(updated);
+        return updated;
+    }
+
+    Future<Course> findTopics(Course course) async {
+        final topics = await _repo.extractTopics(course.id);
+        final updated = (byId(course.id) ?? course).copyWith(topics: topics);
+        await _repo.save(updated);
+        _put(updated);
+        return updated;
+    }
+
+    //Saves the exam date on the server, which builds the study plan from it
+    Future<Course?> setExamDate(String courseId, DateTime examDate) async {
+        final course = byId(courseId);
+        if (course == null) return null;
+        final updated = await _repo.setExamDate(course, examDate);
+        _put(updated);
+        return updated;
     }
 
     Future<void> remove(String courseId) async {
@@ -68,11 +84,12 @@ class CoursesNotifier extends AsyncNotifier<List<Course>> {
 
     Course? byId(String courseId) => state.value?.where((course) => course.id == courseId).firstOrNull;
 
+    //New units go first, the same order the server lists them in
     void _put(Course course) {
         final courses = [...?state.value];
         final index = courses.indexWhere((existing) => existing.id == course.id);
         if (index == -1) {
-            courses.add(course);
+            courses.insert(0, course);
         } else {
             courses[index] = course;
         }

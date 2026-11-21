@@ -1,4 +1,4 @@
-//The app opens on My Courses and copes with no units, no connection, and units saved offline
+//Once signed in, the app opens on My Courses and copes with no units, no connection, and units saved offline
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +20,10 @@ void main() {
     late LocalDb db;
 
     setUpAll(() async => db = await openTestDb());
-    setUp(() => clearTestDb(db));
+    setUp(() async {
+        await clearTestDb(db);
+        await signInForTests(db);
+    });
 
     Future<void> openApp(WidgetTester tester, FakeApi api) async {
         await tester.pumpWidget(ProviderScope(
