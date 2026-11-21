@@ -100,6 +100,15 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
         }
     }
 
+    Future<void> _showAnswer(int position) async {
+        try {
+            await ref.read(tutorChatProvider(widget.course.id).notifier).showAnswer(position);
+        } catch (error) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(describeError(error))));
+        }
+    }
+
     @override
     Widget build(BuildContext context) {
         final course = widget.course;
@@ -120,8 +129,8 @@ class _ChatBodyState extends ConsumerState<_ChatBody> {
                                 final position = messages.length - 1 - (index - extra);
                                 return MessageBubble(
                                     message: messages[position],
-                                    onShowAnswer: () =>
-                                        ref.read(tutorChatProvider(course.id).notifier).showAnswer(position),
+                                    //Off while the tutor is busy, so only one request runs at a time
+                                    onShowAnswer: chat.waiting ? null : () => _showAnswer(position),
                                 );
                             },
                         ),
