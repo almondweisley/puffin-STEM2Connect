@@ -12,15 +12,19 @@ TOP_K = 5
 MIN_SIMILARITY = 0.30
 
 
-def find_relevant_chunks(course, question, k=TOP_K):
+def find_relevant_chunks(course, question, k=TOP_K, kinds=None):
     """Return the `k` chunks of this course's notes closest in meaning to the question.
 
     Best match first. Each chunk gets a `similarity` between 0 and 1.
+    `kinds` limits the search to documents of those kinds, for example ("notes",).
+    The default, None, searches every document, as the tutor does.
     """
     question_vector = embed_text(question)
+    chunks = Chunk.objects.filter(course=course)
+    if kinds is not None:
+        chunks = chunks.filter(document__kind__in=kinds)
     chunks = list(
-        Chunk.objects.filter(course=course)
-        .select_related("document")
+        chunks.select_related("document")
         .annotate(distance=CosineDistance("embedding", question_vector))
         .order_by("distance")[:k]
     )

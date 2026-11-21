@@ -12,7 +12,23 @@ class PlanError(Exception):
     """Raised when a plan cannot be built (no topics, no date, date passed)."""
 
 
-def build_plan(topics, exam_date, today):
+def _weak_first(topics, weak_ids):
+    """Put the weak topics first, in the order given (weakest first).
+
+    Ids that match no topic are ignored, and repeated ids count once.
+    """
+    by_id = {topic["id"]: topic for topic in topics}
+    weak = [by_id[topic_id] for topic_id in dict.fromkeys(weak_ids) if topic_id in by_id]
+    weak_set = {topic["id"] for topic in weak}
+    return weak + [topic for topic in topics if topic["id"] not in weak_set]
+
+
+def build_plan(topics, exam_date, today, weak_ids=()):
+    """Build the week-by-week plan.
+
+    `topics` is a list of dicts with an "id", in syllabus order. Topics whose ids
+    are in `weak_ids` are moved to the front, so they land in the earliest weeks.
+    """
     if not topics:
         raise PlanError("This course has no topics yet. Extract topics from your outline first.")
     if exam_date is None:
@@ -28,6 +44,9 @@ def build_plan(topics, exam_date, today):
             "Your exam is more than a year away, so UnitPrep can't plan it yet. "
             "Check the exam date, or come back when it is closer."
         )
+
+    if weak_ids:
+        topics = _weak_first(topics, weak_ids)
 
     # Keep the last week for revision, unless there is only one week left.
     if weeks_left >= 2:

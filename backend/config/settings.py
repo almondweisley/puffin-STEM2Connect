@@ -162,6 +162,8 @@ REST_FRAMEWORK= {
     "DEFAULT_THROTTLE_RATES": {
         "ask_burst": "6/min",
         "ask_daily": "150/day",
+        "practice_burst": "10/min",
+        "practice_daily": "100/day",
     },
 }
 

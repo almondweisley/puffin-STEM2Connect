@@ -97,6 +97,24 @@ class RetrieverTests(TestCase):
         _, fake_embed = self.search(vector(1.0, 0.0), question="What is an alkene?")
         fake_embed.assert_called_once_with("What is an alkene?")
 
+    def test_kinds_limits_the_search_to_those_document_kinds(self):
+        past_paper = Document.objects.create(
+            course=self.course,
+            original_name="paper.pdf",
+            kind="past_paper",
+            file_type=Document.FileType.PDF,
+            status=Document.Status.READY,
+        )
+        add_chunk(self.course, self.document, 0, vector(0.0, 1.0), "from notes")
+        add_chunk(self.course, past_paper, 1, vector(1.0, 0.0), "from past paper")
+
+        chunks, _ = self.search(vector(1.0, 0.0), kinds=("notes",))
+        self.assertEqual([c.text for c in chunks], ["from notes"])
+        chunks, _ = self.search(vector(1.0, 0.0), kinds=("past_paper",))
+        self.assertEqual([c.text for c in chunks], ["from past paper"])
+        chunks, _ = self.search(vector(1.0, 0.0))
+        self.assertEqual(len(chunks), 2)
+
 
 class NotesAreRelevantTests(SimpleTestCase):
     def test_no_chunks_is_not_relevant(self):
