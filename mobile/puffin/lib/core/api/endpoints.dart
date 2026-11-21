@@ -24,8 +24,8 @@ class Endpoints {
     //Answers from the unit's notes, or gives a hint instead in hint mode
     static String tutor(String courseId) => '/courses/$courseId/ask/';
 
-    static String quiz(String courseId) => '/courses/$courseId/quiz/';
-    static String flashcards(String courseId) => '/courses/$courseId/flashcards/';
-    static String answers(String courseId) => '/courses/$courseId/answers/';
-    static String markAnswer(String questionId) => '/questions/$questionId/mark/';
+    //Writes new questions on one topic, from the notes and in the style of the past papers
+    static String practiceQuestions(String courseId) => '/courses/$courseId/practice/generate/';
+    //Marks an answer. Each question can be answered once, and the marking guide comes back with the mark.
+    static String answerQuestion(String questionId) => '/practice/questions/$questionId/answer/';
 }

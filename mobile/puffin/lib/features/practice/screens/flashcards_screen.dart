@@ -61,7 +61,8 @@ class _FlashcardsScreenState extends ConsumerState<FlashcardsScreen> {
                     ? const EmptyState(
                         icon: Icons.style_outlined,
                         title: 'No flashcards yet',
-                        message: 'Flashcards are made from your notes once the unit has topics.',
+                        message: 'Each practice question you answer becomes a flashcard, '
+                            'with the question on the front and the marking guide on the back.',
                     )
                     : _deck(context, cards),
             ),

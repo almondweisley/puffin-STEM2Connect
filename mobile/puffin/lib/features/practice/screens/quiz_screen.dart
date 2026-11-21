@@ -1,5 +1,5 @@
-//A short quiz. Multiple choice is marked on the phone. Short answers are marked by the AI,
-//or by the student against the model answer when there's no connection.
+//A short quiz on one topic. Written answers are marked by the AI on the server, which sends the
+//marks and the marking guide. Offline, the student marks saved questions themselves.
 
 import 'dart:async';
 
@@ -15,11 +15,10 @@ import '../models/question.dart';
 import '../providers/practice_provider.dart';
 
 class QuizScreen extends ConsumerStatefulWidget {
-    const QuizScreen({super.key, required this.courseId, this.topicId});
+    const QuizScreen({super.key, required this.courseId, required this.topicId});
 
     final String courseId;
-    //Null for a quiz across all topics
-    final String? topicId;
+    final String topicId;
 
     @override
     ConsumerState<QuizScreen> createState() => _QuizScreenState();
@@ -73,7 +72,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
         }
         setState(() => _marking = true);
         try {
-            final result = await ref.read(practiceRepositoryProvider).mark(question, _answer.text.trim());
+            final result = await ref.read(practiceRepositoryProvider).mark(widget.courseId, question, _answer.text.trim());
             if (mounted) _finish(question, result);
         } catch (error) {
             if (!mounted) return;
@@ -111,7 +110,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     @override
     Widget build(BuildContext context) {
         final course = ref.watch(courseProvider(widget.courseId));
-        final topic = widget.topicId == null ? null : course?.topic(widget.topicId!);
+        final topic = course?.topic(widget.topicId);
         return Scaffold(
             appBar: AppBar(title: Text(topic == null ? 'Quiz' : 'Quiz · ${topic.title}')),
             body: FutureBuilder<List<Question>>(
@@ -124,7 +123,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                                 children: [
                                     CircularProgressIndicator(),
                                     SizedBox(height: 16),
-                                    Text('Writing questions from your past papers…'),
+                                    Text('Writing questions from your notes…'),
                                 ],
                             ),
                         );
@@ -168,6 +167,10 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
                 Text('Question ${_index + 1} of ${questions.length}', style: theme.textTheme.labelLarge),
                 const SizedBox(height: 8),
                 Text(question.prompt, style: theme.textTheme.titleMedium),
+                if (!isChoice) ...[
+                    const SizedBox(height: 4),
+                    Text('${question.maxMarks} ${question.maxMarks == 1 ? 'mark' : 'marks'}', style: theme.textTheme.bodySmall),
+                ],
                 const SizedBox(height: 16),
                 if (isChoice)
                     for (final (index, option) in question.options.indexed)
@@ -277,11 +280,14 @@ class _Feedback extends StatelessWidget {
         final theme = Theme.of(context);
         final colors = theme.colorScheme;
         final correct = result.isCorrect;
-        final heading = result.score >= 1
-            ? 'Correct'
+        final verdict = result.score >= 1
+            ? (result.marks == null ? 'Correct' : 'Full marks')
             : correct
                 ? 'Partly right'
                 : 'Not quite';
+        final heading = result.marks == null ? verdict : '$verdict · ${result.marks} of ${result.maxMarks} marks';
+        //The server's guide once marked; offline, the guide saved with the question, if any
+        final guide = result.markingGuide.isNotEmpty ? result.markingGuide : question.modelAnswer;
         final foreground = correct ? colors.onPrimaryContainer : colors.onErrorContainer;
         return Card(
             color: correct ? colors.primaryContainer : colors.errorContainer,
@@ -303,9 +309,9 @@ class _Feedback extends StatelessWidget {
                                 const SizedBox(height: 8),
                                 Text(result.feedback),
                             ],
-                            if (!correct && question.type == QuestionType.shortAnswer && question.modelAnswer.isNotEmpty) ...[
+                            if (result.score < 1 && question.type == QuestionType.shortAnswer && guide.isNotEmpty) ...[
                                 const SizedBox(height: 8),
-                                Text('Model answer: ${question.modelAnswer}'),
+                                Text('Marking guide: $guide'),
                             ],
                             if (question.source != null) ...[
                                 const SizedBox(height: 8),
@@ -334,11 +340,15 @@ class _SelfMark extends StatelessWidget {
                 child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                        const Text("You're offline, so compare your answer with the model answer and mark it yourself."),
-                        const SizedBox(height: 12),
-                        Text('Model answer', style: theme.textTheme.titleSmall),
-                        const SizedBox(height: 4),
-                        Text(modelAnswer.isEmpty ? 'No model answer saved for this question.' : modelAnswer),
+                        Text(modelAnswer.isEmpty
+                            ? "You're offline, so check your answer against your notes and mark it yourself."
+                            : "You're offline, so compare your answer with the marking guide and mark it yourself."),
+                        if (modelAnswer.isNotEmpty) ...[
+                            const SizedBox(height: 12),
+                            Text('Marking guide', style: theme.textTheme.titleSmall),
+                            const SizedBox(height: 4),
+                            Text(modelAnswer),
+                        ],
                         const SizedBox(height: 12),
                         Wrap(
                             spacing: 12,

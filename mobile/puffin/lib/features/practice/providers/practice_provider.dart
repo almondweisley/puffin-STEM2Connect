@@ -35,6 +35,8 @@ final weakTopicsProvider = Provider.family<List<TopicScore>, String>(
     (ref, courseId) => weakTopics(ref.watch(topicScoresProvider(courseId))),
 );
 
-final flashcardsProvider = FutureProvider.family<List<Flashcard>, String>(
-    (ref, courseId) => ref.read(practiceRepositoryProvider).flashcards(courseId),
-);
+final flashcardsProvider = FutureProvider.family<List<Flashcard>, String>((ref, courseId) {
+    //Built again after each answer, because a marked question adds a card
+    ref.watch(answersProvider(courseId));
+    return ref.read(practiceRepositoryProvider).flashcards(courseId);
+});

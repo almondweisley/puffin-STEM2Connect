@@ -129,6 +129,37 @@ void main() {
         expect(StudyPlan.fromJson(plan.toJson()).toJson(), plan.toJson());
     });
 
+    test('Question reads the server format and survives a save on the phone with its marking guide', () {
+        final question = Question.fromJson({'id': 4, 'topic': 7, 'text': 'Find the limit.', 'max_marks': 3, 'created_at': '2026-11-21T08:00:00Z'});
+
+        expect(question.topicId, '7');
+        expect(question.prompt, 'Find the limit.');
+        expect(question.maxMarks, 3);
+        expect(question.type, QuestionType.shortAnswer);
+
+        final saved = Question.fromJson(question.withModelAnswer('Factor, cancel, substitute.').toJson());
+        expect(saved.topicId, '7');
+        expect(saved.maxMarks, 3);
+        expect(saved.modelAnswer, 'Factor, cancel, substitute.');
+    });
+
+    test('MarkResult turns the marked attempt into a score', () {
+        final result = MarkResult.fromJson({
+            'id': 5,
+            'question': 4,
+            'marks_awarded': 2,
+            'max_marks': 3,
+            'feedback': 'Good, but no units.',
+            'marking_guide': 'Factor, cancel, substitute.',
+            'created_at': '2026-11-21T08:05:00Z',
+        });
+
+        expect(result.score, closeTo(2 / 3, 1e-9));
+        expect(result.isCorrect, isTrue);
+        expect(result.marks, 2);
+        expect(result.markingGuide, 'Factor, cancel, substitute.');
+    });
+
     test('Question reads multiple choice and short answer types', () {
         final choice = Question.fromJson({'id': 1, 'topic_id': 7, 'type': 'mcq', 'prompt': 'p', 'options': ['a', 'b'], 'correct_index': 1});
         final short = Question.fromJson({'id': 2, 'topic_id': 7, 'type': 'short', 'prompt': 'p', 'model_answer': 'm'});
