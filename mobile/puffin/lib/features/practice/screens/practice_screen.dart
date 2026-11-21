@@ -27,10 +27,16 @@ class _PracticeBody extends ConsumerWidget {
 
     final Course course;
 
-    void _startQuiz(BuildContext context, {String? topicId}) => context.go(Uri(
+    //Questions are written for one topic at a time
+    void _startQuiz(BuildContext context, String topicId) => context.go(Uri(
         path: '/practice/quiz',
-        queryParameters: {'course': course.id, 'topic': ?topicId},
+        queryParameters: {'course': course.id, 'topic': topicId},
     ).toString());
+
+    //The weakest topic, or else the one practised least (the earliest in the syllabus on a tie)
+    Topic _quickTopic(List<TopicScore> scores, List<TopicScore> weak) => weak.isNotEmpty
+        ? weak.first.topic
+        : scores.reduce((least, score) => score.answered < least.answered ? score : least).topic;
 
     @override
     Widget build(BuildContext context, WidgetRef ref) {
@@ -61,8 +67,8 @@ class _PracticeBody extends ConsumerWidget {
                                 Text('Quick quiz', style: theme.textTheme.titleMedium),
                                 const SizedBox(height: 4),
                                 Text(
-                                    'New questions across all ${course.topics.length} topics, '
-                                    'in the style of your past papers.',
+                                    'New questions on ${weak.isNotEmpty ? 'your weakest topic' : "the topic you've practised least"}, '
+                                    'written from your notes in the style of your past papers.',
                                 ),
                                 const SizedBox(height: 12),
                                 Wrap(
@@ -70,7 +76,7 @@ class _PracticeBody extends ConsumerWidget {
                                     runSpacing: 8,
                                     children: [
                                         FilledButton.icon(
-                                            onPressed: () => _startQuiz(context),
+                                            onPressed: () => _startQuiz(context, _quickTopic(scores, weak).id),
                                             icon: const Icon(Icons.play_arrow),
                                             label: const Text('Start quiz'),
                                         ),
@@ -97,10 +103,10 @@ class _PracticeBody extends ConsumerWidget {
                     )
                 else
                     for (final score in weak)
-                        _TopicTile(score: score, onPractise: () => _startQuiz(context, topicId: score.topic.id)),
+                        _TopicTile(score: score, onPractise: () => _startQuiz(context, score.topic.id)),
                 const _SectionTitle('All topics'),
                 for (final score in scores)
-                    _TopicTile(score: score, onPractise: () => _startQuiz(context, topicId: score.topic.id)),
+                    _TopicTile(score: score, onPractise: () => _startQuiz(context, score.topic.id)),
             ],
         );
     }
