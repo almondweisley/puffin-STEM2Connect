@@ -21,7 +21,8 @@ class Endpoints {
 
     static String plan(String courseId) => '/courses/$courseId/plan/';
 
-    static String tutor(String courseId) => '/courses/$courseId/tutor/';
+    //Answers from the unit's notes, or gives a hint instead in hint mode
+    static String tutor(String courseId) => '/courses/$courseId/ask/';
 
     static String quiz(String courseId) => '/courses/$courseId/quiz/';
     static String flashcards(String courseId) => '/courses/$courseId/flashcards/';
