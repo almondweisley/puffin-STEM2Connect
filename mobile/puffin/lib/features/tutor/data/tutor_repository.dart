@@ -10,9 +10,6 @@ import '../models/chat_message.dart';
 class TutorRepository {
     TutorRepository(this._api, this._db);
 
-    //How many earlier messages go with each question, so follow-ups make sense
-    static const historySent = 6;
-
     final ApiClient _api;
     final LocalDb _db;
 
@@ -24,21 +21,14 @@ class TutorRepository {
     Future<void> saveHistory(String courseId, List<ChatMessage> messages) =>
         _db.write(Boxes.chats, courseId, [for (final message in messages) message.toJson()]);
 
-    Future<ChatMessage> ask(
-        String courseId,
-        String question, {
-        required bool hintFirst,
-        List<ChatMessage> history = const [],
-    }) async {
-        final recent = history.length > historySent ? history.sublist(history.length - historySent) : history;
+    //Each question stands alone: the server answers from the notes, not from earlier messages.
+    //With [hint] the reply is a hint to work it out, not the answer.
+    Future<ChatMessage> ask(String courseId, String question, {required bool hint}) async {
         final data = await _api.post(Endpoints.tutor(courseId), data: {
             'question': question,
-            'hint_first': hintFirst,
-            'history': [
-                for (final message in recent) {'role': message.fromStudent ? 'student' : 'tutor', 'text': message.text},
-            ],
+            'mode': hint ? 'hint' : 'full',
         });
-        return ChatMessage.fromReply(data as Map<String, dynamic>);
+        return ChatMessage.fromReply(data as Map<String, dynamic>, question: question);
     }
 
     //Hint-first is on until the student turns it off

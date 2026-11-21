@@ -51,26 +51,51 @@ void main() {
     });
 
     group('ChatMessage', () {
-        test('hint-first replies hide the answer until the student asks', () {
-            final reply = ChatMessage.fromReply({
-                'answer': 'The limit is 4.',
-                'hints': ['Try factoring the top.'],
-                'grounded': true,
-                'sources': [
-                    {'file_name': 'Notes.pdf', 'page': 9, 'snippet': 'Factor and cancel first.'},
-                ],
-            });
+        //POST /api/courses/{id}/ask/ in hint mode
+        final hintReply = {
+            'mode': 'hint',
+            'source': 'notes',
+            'notice': null,
+            'answer': ' Try factoring the top. ',
+            'sources': [
+                {'document_id': 3, 'document': 'Notes.pdf', 'page': 9, 'from_ocr': false},
+            ],
+        };
 
+        test('a hint reply keeps the answer back, then adds it under the hint', () {
+            final reply = ChatMessage.fromReply(hintReply, question: 'What is the limit?');
+
+            expect(reply.hints, ['Try factoring the top.']);
             expect(reply.answerShown, isFalse);
+            expect(reply.grounded, isTrue);
             expect(reply.sources.single.label, 'Notes.pdf · p. 9');
-            expect(reply.showAnswer().answerShown, isTrue);
+
+            final full = ChatMessage.fromReply({'mode': 'full', 'source': 'notes', 'answer': 'The limit is 4.', 'sources': []});
+            final answered = reply.withAnswer(full);
+
+            expect(answered.answerShown, isTrue);
+            expect(answered.text, 'The limit is 4.');
+            expect(answered.hints, reply.hints);
+            expect(answered.question, 'What is the limit?');
         });
 
-        test('replies without hints show the answer straight away', () {
-            final reply = ChatMessage.fromReply({'answer': 'Yes.', 'grounded': false});
+        test('a full answer from general knowledge shows straight away and is flagged', () {
+            final reply = ChatMessage.fromReply({
+                'mode': 'full',
+                'source': 'general',
+                'notice': 'This answer comes from general knowledge, not from your notes.',
+                'answer': 'Yes.',
+                'sources': [],
+            });
 
             expect(reply.answerShown, isTrue);
             expect(reply.grounded, isFalse);
+        });
+
+        test('survives a save and load on the phone, question included', () {
+            final reply = ChatMessage.fromReply(hintReply, question: 'What is the limit?');
+
+            expect(ChatMessage.fromJson(reply.toJson()).toJson(), reply.toJson());
         });
     });
 
