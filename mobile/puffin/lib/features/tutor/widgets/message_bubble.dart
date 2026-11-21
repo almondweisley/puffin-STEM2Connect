@@ -52,13 +52,16 @@ class _TutorReply extends StatelessWidget {
                     const SizedBox(height: 8),
                 ],
                 if (message.hints.isNotEmpty) ...[
-                    Text('Hints', style: theme.textTheme.titleSmall),
+                    Text(message.hints.length == 1 ? 'Hint' : 'Hints', style: theme.textTheme.titleSmall),
                     const SizedBox(height: 4),
-                    for (final hint in message.hints)
-                        Padding(
-                            padding: const EdgeInsets.only(bottom: 4),
-                            child: Text('•  $hint'),
-                        ),
+                    if (message.hints.length == 1)
+                        Text(message.hints.single)
+                    else
+                        for (final hint in message.hints)
+                            Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text('•  $hint'),
+                            ),
                 ],
                 if (message.answerShown) ...[
                     if (message.hints.isNotEmpty) ...[
