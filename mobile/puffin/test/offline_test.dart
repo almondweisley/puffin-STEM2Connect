@@ -53,46 +53,82 @@ void main() {
         });
     });
 
-    group('PracticeRepository offline', () {
-        final questions = [
-            {'id': 1, 'topic_id': 'limits', 'type': 'mcq', 'prompt': 'Q1', 'options': ['a', 'b'], 'correct_index': 0},
-            {'id': 2, 'topic_id': 'integrals', 'type': 'short', 'prompt': 'Q2', 'model_answer': 'm'},
-        ];
+    group('PracticeRepository', () {
+        //What POST /api/courses/{id}/practice/generate/ sends back
+        Map<String, dynamic> generated(List<int> ids) => {
+            'questions': [
+                for (final id in ids) {'id': id, 'topic': 7, 'text': 'Q$id', 'max_marks': 2, 'created_at': '2026-11-21T08:00:00Z'},
+            ],
+        };
 
-        test('falls back to saved questions for the topic', () async {
-            final api = FakeApi(onPost: (path, data) => {'questions': questions});
-            final repo = PracticeRepository(api, db, SyncService(api, db));
-            await repo.quiz('c1');
+        AnswerRecord answer(String questionId) => AnswerRecord(
+            courseId: 'c1',
+            questionId: questionId,
+            topicId: '7',
+            score: 1,
+            answeredAt: DateTime(2026, 11, 21),
+        );
 
+        test('asks for questions on one topic, and offline falls back to saved ones not yet answered', () async {
+            Object? sent;
+            final api = FakeApi(onPost: (path, data) {
+                sent = data;
+                return generated([1, 2]);
+            });
+            final repo = PracticeRepository(api, db);
+            final questions = await repo.quiz('c1', topicId: '7');
+
+            expect(api.posted, [Endpoints.practiceQuestions('c1')]);
+            expect(sent, {'topic': 7, 'count': 5});
+            expect([for (final question in questions) question.maxMarks], [2, 2]);
+
+            await repo.recordAnswer(answer('1'));
             api.onPost = null;//Now offline
-            final offlineQuiz = await repo.quiz('c1', topicId: 'integrals');
+            final offlineQuiz = await repo.quiz('c1', topicId: '7');
 
             expect([for (final question in offlineQuiz) question.id], ['2']);
         });
 
         test('reports the connection error when nothing is saved', () async {
-            final api = FakeApi();
-            final repo = PracticeRepository(api, db, SyncService(api, db));
+            final repo = PracticeRepository(FakeApi(), db);
 
-            expect(repo.quiz('c1'), throwsA(isA<Exception>()));
+            expect(repo.quiz('c1', topicId: '7'), throwsA(isA<Exception>()));
         });
 
-        test('keeps answers on the phone and queues them for the server', () async {
-            final api = FakeApi();
-            final repo = PracticeRepository(api, db, SyncService(api, db));
+        test('marks an answer on the server, and the marked question becomes a flashcard', () async {
+            final api = FakeApi(onPost: (path, data) => path == Endpoints.practiceQuestions('c1')
+                ? generated([1])
+                : {
+                    'id': 5,
+                    'question': 1,
+                    'marks_awarded': 1,
+                    'max_marks': 2,
+                    'feedback': 'You factored but did not cancel.',
+                    'marking_guide': 'Factor the top, cancel, then substitute x = 2.',
+                    'created_at': '2026-11-21T08:05:00Z',
+                });
+            final repo = PracticeRepository(api, db);
+            final question = (await repo.quiz('c1', topicId: '7')).single;
+            expect(await repo.flashcards('c1'), isEmpty);
 
-            await repo.recordAnswer(AnswerRecord(
-                courseId: 'c1',
-                questionId: '1',
-                topicId: 'limits',
-                score: 1,
-                answeredAt: DateTime(2026, 11, 1),
-            ));
+            final result = await repo.mark('c1', question, 'Factor it');
 
-            expect(repo.answers('c1').single.topicId, 'limits');
+            expect(api.posted.last, Endpoints.answerQuestion('1'));
+            expect(result.score, 0.5);
+            expect('${result.marks} of ${result.maxMarks}', '1 of 2');
+            final card = (await repo.flashcards('c1')).single;
+            expect(card.front, 'Q1');
+            expect(card.back, 'Factor the top, cancel, then substitute x = 2.');
+        });
+
+        test('keeps answers on the phone without queuing them, since the server recorded them when marking', () async {
+            final repo = PracticeRepository(FakeApi(), db);
+
+            await repo.recordAnswer(answer('1'));
+
+            expect(repo.answers('c1').single.topicId, '7');
             expect(repo.answers('other'), isEmpty);
-            final queued = db.readAll(Boxes.outbox).single as Map<String, dynamic>;
-            expect(queued['path'], Endpoints.answers('c1'));
+            expect(db.box(Boxes.outbox).isEmpty, isTrue);
         });
     });
 }
