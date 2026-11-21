@@ -91,7 +91,7 @@ Courses, study plans, tutor chats, quiz questions and flashcards are saved on th
 lib/
   core/        API client and login tokens, offline storage and sync, router, theme, shared widgets
   features/
-    auth/      sign up, sign in, account menu
+    auth/      sign up, sign in, profile
     courses/   upload, syllabus map, unit switcher
     planner/   study plan
     tutor/     notes-grounded chat

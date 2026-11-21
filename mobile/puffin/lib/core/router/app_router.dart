@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 
 import '../api/auth_tokens.dart';
 import '../widgets/app_shell.dart';
+import '../../features/auth/screens/profile_screen.dart';
 import '../../features/auth/screens/sign_in_screen.dart';
 import '../../features/auth/screens/sign_up_screen.dart';
 import '../../features/courses/screens/add_course_screen.dart';
@@ -32,6 +33,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
             GoRoute(path: '/sign-in', builder: (context, state) => const SignInScreen()),
             GoRoute(path: '/sign-up', builder: (context, state) => const SignUpScreen()),
+            //Opens over the tabs from the account button on My Courses, so back returns there
+            GoRoute(path: '/profile', builder: (context, state) => const ProfileScreen()),
             StatefulShellRoute.indexedStack(
                 builder: (context, state, navigationShell) => AppShell(navigationShell: navigationShell),
                 //One branch per tab in the same order as the nav bar
