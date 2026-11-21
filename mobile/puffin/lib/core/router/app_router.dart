@@ -64,12 +64,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                             path: '/practice',
                             builder: (context, state) => const PracticeScreen(),
                             routes: [
-                                //e.g. /practice/quiz?course=12&topic=3, leave out topic for all topics
+                                //e.g. /practice/quiz?course=12&topic=3. Questions are always for one topic.
                                 GoRoute(
                                     path: 'quiz',
                                     builder: (context, state) => QuizScreen(
                                         courseId: state.uri.queryParameters['course']!,
-                                        topicId: state.uri.queryParameters['topic'],
+                                        topicId: state.uri.queryParameters['topic']!,
                                     ),
                                 ),
                                 GoRoute(
