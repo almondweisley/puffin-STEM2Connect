@@ -9,7 +9,6 @@ pgvector==0.5.1
 
 PyMuPDF==2.0
 
-sentence-transformers==6.2.0
 google-genai==2.34.0
 
 # Production web server and static files
