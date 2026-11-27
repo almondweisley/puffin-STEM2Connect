@@ -7,9 +7,10 @@ from courses.models import Chunk
 TOP_K = 5
 
 # Below this similarity (0 to 1) the best chunk is treated as "not about this
-# question". It's a starting guess: in our first test, related text scored 0.48
-# and unrelated text scored 0.22. We tune it later with real notes.
-MIN_SIMILARITY = 0.30
+# question". Gemini's embeddings score everything higher than the old local model:
+# with 4 note chunks, 4 related questions scored 0.75-0.79 and 5 unrelated ones
+# 0.54-0.64. A starting guess between the two; tune it with real notes.
+MIN_SIMILARITY = 0.70
 
 
 def find_relevant_chunks(course, question, k=TOP_K, kinds=None):
