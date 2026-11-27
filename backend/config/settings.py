@@ -215,6 +215,7 @@ GEMINI_API_KEY = env("GEMINI_API_KEY", default="")
 GEMINI_MODEL = env("GEMINI_MODEL", default="gemini-3.5-flash-lite")
 GEMINI_FALLBACK_MODEL = env("GEMINI_FALLBACK_MODEL", default="gemini-3.8-flash")
 
-# Embeddings: turn note chunks into vectors (runs locally)
-EMBEDDING_MODEL = env("EMBEDDING_MODEL", default="sentence-transformers/all-MiniLM-L6-v2")
+# Embeddings: turn note chunks into vectors (also on Google's servers; a local model
+# needs more memory than a small server has)
+GEMINI_EMBEDDING_MODEL = env("GEMINI_EMBEDDING_MODEL", default="gemini-embedding-001")
 EMBEDDING_DIMENSIONS = 384  # must match VectorField(dimensions=...) in courses.Chunk
