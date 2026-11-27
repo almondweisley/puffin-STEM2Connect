@@ -13,7 +13,9 @@ class ApiClient {
     ApiClient({String? baseUrl, AuthTokens? tokens, HttpClientAdapter? adapter})
         : _dio = Dio(BaseOptions(
               baseUrl: baseUrl ?? _defaultBaseUrl(),
-              connectTimeout: const Duration(seconds: 10),
+              //In a browser Dio counts the wait for the first response as connecting, and a
+              //sleeping server on Render's free plan takes about a minute to answer
+              connectTimeout: kIsWeb ? const Duration(seconds: 75) : const Duration(seconds: 10),
               //AI answers and file uploads can take a while
               receiveTimeout: const Duration(seconds: 90),
           )) {
