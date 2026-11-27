@@ -73,6 +73,8 @@ MIDDLEWARE = [
 
 
 CORS_ALLOW_ALL_ORIGINS = DEBUG
+# Websites allowed to call the API when DEBUG is off, e.g. the deployed web app (no trailing slash)
+CORS_ALLOWED_ORIGINS = env.list("CORS_ALLOWED_ORIGINS", default=[])
 
 ROOT_URLCONF = 'config.urls'
 
