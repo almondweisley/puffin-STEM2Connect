@@ -55,17 +55,9 @@ The address is fixed when the APK is built, so rebuild if your computer's addres
 - **USB cable**: run `adb reverse tcp:8000 tcp:8000`, and a debug build can use `API_URL=http://localhost:8000/api`.
 - **Release builds**: these need an `https` address, for example from a tunnel such as ngrok or cloudflared.
 
-## What the backend supports so far
+## The backend
 
-| Feature | Endpoints | Status |
-|---|---|---|
-| Accounts | `/api/auth/register/`, `login/`, `refresh/`, `me/` | On `master` |
-| Units, files and topics | `/api/courses/`, `/api/documents/`, `/api/courses/{id}/topics/`, `/api/courses/{id}/extract-topics/` | On `master` |
-| Study plan | `GET /api/courses/{id}/plan/` | On `dev` only |
-| Tutor | `POST /api/courses/{id}/tutor/` | Not built yet |
-| Practice | `/api/courses/{id}/quiz/`, `flashcards/`, `answers/`, `/api/questions/{id}/mark/` | Not built yet |
-
-Until an endpoint exists, the app says "Puffin's server can't do this yet". Saved questions and flashcards still work offline.
+The app uses every part of the backend in `backend/`: accounts, units and files, topics, the study plan, the tutor and practice. The release APK talks to our hosted server at `https://puffin-stem2connect.onrender.com/api`.
 
 Uploads and topic finding can take minutes, because the server reads each file before it replies. The app waits up to 10 minutes for them.
 
@@ -80,9 +72,9 @@ Uploads and topic finding can take minutes, because the server reads each file b
 
 Courses, study plans, tutor chats, quiz questions and flashcards are saved on the phone with Hive, so revision still works without data bundles.
 
-- Multiple-choice questions are marked on the phone.
-- Short answers are marked by the server. When offline, the student compares their answer with the model answer and marks it themselves.
-- Answers are saved straight away and queued. The queue is sent when the phone is back online: once a minute, or when the cloud button on My Courses is tapped.
+- Asking the tutor, getting new questions and having answers marked need a connection.
+- If the connection drops during a quiz, the student can keep answering the saved questions they haven't answered yet, and marks each answer themselves.
+- Answers marked offline are kept on the phone for the weak-topic scores. They aren't sent to the server.
 - Weak topics are worked out on the phone from recent answers, and the plan moves them up on the phone too.
 
 ## Project layout
