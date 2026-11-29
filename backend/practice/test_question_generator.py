@@ -10,6 +10,7 @@ from courses.models import Course, Document, Topic
 from practice.models import Question
 from practice.services.question_generator import (
     MAX_COUNT,
+    MIN_NOTES_SIMILARITY,
     TEMPERATURE,
     NoNotesForTopicError,
     QuestionReplyError,
@@ -20,7 +21,9 @@ from tutor.services.retriever import MIN_SIMILARITY
 User = get_user_model()
 
 STRONG = 0.8
-WEAK = MIN_SIMILARITY - 0.1
+WEAK = MIN_NOTES_SIMILARITY - 0.1
+# Too weak for the tutor, but a topic title scores this against notes that explain it.
+TITLE_MATCH = (MIN_NOTES_SIMILARITY + MIN_SIMILARITY) / 2
 SEARCH = "practice.services.question_generator.find_relevant_chunks"
 GENERATE = "practice.services.question_generator.generate"
 
@@ -107,6 +110,29 @@ class GenerateQuestionsTests(TestCase):
         kinds = [call.kwargs["kinds"] for call in run.search.call_args_list]
         self.assertEqual(kinds, [("notes",), ("past_paper",)])
 
+    def test_notes_below_the_tutors_cutoff_still_count_for_a_topic(self):
+        notes = [fake_chunk("alkene notes matched by title only", similarity=TITLE_MATCH)]
+        run = self.generate(reply(item()), notes=notes)
+        self.assertIn("alkene notes matched by title only", run.generate.call_args.args[0])
+        self.assertEqual(len(run.result), 1)
+
+    def test_a_reply_saying_the_notes_dont_cover_the_topic_raises_no_notes(self):
+        replies = [
+            json.dumps({"covered": False, "questions": []}),
+            json.dumps({"covered": False, "questions": [item()]}),
+            json.dumps({"questions": []}),
+            json.dumps([]),
+        ]
+        for not_covered in replies:
+            with self.subTest(reply=not_covered):
+                with self.assertRaises(NoNotesForTopicError):
+                    self.generate(not_covered)
+        self.assertEqual(Question.objects.count(), 0)
+
+    def test_a_covered_reply_is_accepted(self):
+        run = self.generate(json.dumps({"covered": True, "questions": [item()]}))
+        self.assertEqual(len(run.result), 1)
+
     def test_topic_title_and_description_are_the_search_query(self):
         run = self.generate(reply(item()))
         for call in run.search.call_args_list:
@@ -142,7 +168,6 @@ class GenerateQuestionsTests(TestCase):
             "not json at all",
             "null",
             "{}",
-            json.dumps({"questions": []}),
             json.dumps({"questions": "text"}),
             reply(item(marks=9)),
         ]
