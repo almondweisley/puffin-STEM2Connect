@@ -4,9 +4,16 @@ import re
 
 from ai.gemini_client import generate, load_prompt
 from practice.models import Question
-from tutor.services.retriever import MIN_SIMILARITY, find_relevant_chunks
+from tutor.services.retriever import find_relevant_chunks
 
 logger = logging.getLogger(__name__)
+
+# Notes scoring below this against the topic don't count as covering it. It is lower than
+# the tutor's cutoff (0.70) because the search text here is only a topic's title and
+# description, which scores lower than a full question: every topic of a Calculus II
+# outline scored 0.60-0.67 against its notes, so 0.70 turned all of them away, even the
+# topic the notes were about. The prompt still forbids questions the notes don't support.
+MIN_NOTES_SIMILARITY = 0.55
 
 DEFAULT_COUNT = 5
 MAX_COUNT = 10
@@ -59,7 +66,7 @@ def generate_questions(topic, count=DEFAULT_COUNT):
     notes = [
         chunk
         for chunk in find_relevant_chunks(course, query, k=NOTES_K, kinds=("notes",))
-        if chunk.similarity >= MIN_SIMILARITY
+        if chunk.similarity >= MIN_NOTES_SIMILARITY
     ]
     if not notes:
         raise NoNotesForTopicError(NO_NOTES_MESSAGE)
@@ -110,9 +117,14 @@ def _parse_questions(reply):
         logger.warning("Question reply was not valid JSON")
         raise QuestionReplyError(BAD_REPLY_MESSAGE) from exc
 
+    # The prompt asks for "covered": false and no questions when no excerpt explains the topic.
+    if isinstance(data, dict) and data.get("covered") is False:
+        raise NoNotesForTopicError(NO_NOTES_MESSAGE)
     raw_items = data.get("questions") if isinstance(data, dict) else data
     if not isinstance(raw_items, list):
         raise QuestionReplyError(BAD_REPLY_MESSAGE)
+    if not raw_items:
+        raise NoNotesForTopicError(NO_NOTES_MESSAGE)
 
     items = []
     seen = set()
