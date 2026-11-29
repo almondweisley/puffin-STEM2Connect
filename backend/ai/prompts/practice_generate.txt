@@ -19,5 +19,8 @@ Write the number of questions the student asks for. Rules:
 
 If the notes do not contain enough to write the requested number of questions, write fewer. Never invent facts.
 
+Before writing, decide whether the notes explain the topic in <topic>. The notes may be about other topics of the same course. If no excerpt explains this topic (they cover other topics, or only name it in passing), set "covered" to false and "questions" to []. Never write questions about a different topic, and never put an explanation where a question should be.
+
 Reply with JSON only, in exactly this shape and no other text:
-{"questions": [{"question": "...", "marking_guide": "...", "max_marks": 2}]}
+{"covered": true, "questions": [{"question": "...", "marking_guide": "...", "max_marks": 2}]}
+Inside JSON strings, escape every backslash, for example write \\frac and \\int for LaTeX.
