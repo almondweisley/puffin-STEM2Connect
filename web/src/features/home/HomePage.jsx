@@ -1,9 +1,11 @@
 // The public home page at get-puffin.xyz: what Puffin does and where to get it
 import './HomePage.css'
 
-const REPO_URL = 'https://github.com/almondweisley/puffin-STEM2Connect'
-// The Android app is published as a GitHub pre-release, so this links to the list of releases
-const DOWNLOAD_URL = `${REPO_URL}/releases`
+// The APK of the latest app release on GitHub. After a new release, change the version
+// (it appears twice in the link) and the size, so students know how much data it takes.
+const APK_URL =
+  'https://github.com/almondweisley/puffin-STEM2Connect/releases/download/v0.1.1/puffin-v0.1.1.apk'
+const APK_SIZE = '57 MB'
 
 // The same four tabs as the app's bottom bar (mobile/puffin/lib/core/widgets/app_shell.dart)
 const FEATURES = [
@@ -33,9 +35,6 @@ function HomePage() {
           <img src="/favicon.svg" alt="" width="32" height="32" />
           Puffin
         </a>
-        <a href={REPO_URL} target="_blank" rel="noreferrer">
-          GitHub
-        </a>
       </header>
 
       <main>
@@ -46,13 +45,13 @@ function HomePage() {
             plan, a tutor that answers from your notes, and practice quizzes.
           </p>
           <div className="actions">
-            <a className="button primary" href={DOWNLOAD_URL} target="_blank" rel="noreferrer">
-              Get the Android app
-            </a>
-            <a className="button secondary" href={REPO_URL} target="_blank" rel="noreferrer">
-              See the code
+            <a className="button primary" href={APK_URL}>
+              Get the Android app ({APK_SIZE})
             </a>
           </div>
+          <p className="note">
+            For Android phones. Your phone may ask you to allow installing apps from your browser.
+          </p>
         </section>
 
         <ul className="features">
