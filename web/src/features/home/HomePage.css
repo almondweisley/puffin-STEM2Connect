@@ -63,9 +63,10 @@
   background: var(--green-dark);
 }
 
-.button.secondary {
-  border: 1px solid var(--border);
-  color: var(--text);
+.note {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 /* One column on a phone, up to four side by side on a wide screen */
