@@ -1,0 +1,41 @@
+/* Colours and text styles for the whole site.
+   The green is the app's seed colour (mobile/puffin/lib/core/theme/app_theme.dart). */
+:root {
+  --green: #1b7f5b;
+  --green-dark: #135c42;
+  --green-soft: #e6f3ee;
+  --text: #1f2a26;
+  --muted: #55625d;
+  --bg: #ffffff;
+  --border: #dde5e1;
+
+  font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--text);
+  background: var(--bg);
+}
+
+/* Widths include padding and borders, which makes layouts easier to reason about */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1,
+h2 {
+  margin: 0 0 0.5em;
+  line-height: 1.2;
+}
+
+p {
+  margin: 0 0 1em;
+}
+
+a {
+  color: var(--green);
+}

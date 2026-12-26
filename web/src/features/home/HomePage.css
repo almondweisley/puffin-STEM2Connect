@@ -1,0 +1,115 @@
+/* Layout of the home page. Colours come from src/index.css. */
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.hero {
+  padding: 56px 0;
+  text-align: center;
+}
+
+.hero h1 {
+  max-width: 14em;
+  margin: 0 auto 16px;
+  font-size: clamp(2rem, 6vw, 3.25rem);
+}
+
+.lead {
+  max-width: 36em;
+  margin: 0 auto 28px;
+  color: var(--muted);
+  font-size: 1.125rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+}
+
+.button {
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.button.primary {
+  background: var(--green);
+  color: #fff;
+}
+
+.button.primary:hover {
+  background: var(--green-dark);
+}
+
+.button.secondary {
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+
+/* One column on a phone, up to four side by side on a wide screen */
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  padding: 0;
+  margin: 0 0 40px;
+  list-style: none;
+}
+
+.feature {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.feature h2 {
+  color: var(--green);
+  font-size: 1.25rem;
+}
+
+.feature p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.offline {
+  padding: 24px;
+  margin-bottom: 40px;
+  border-radius: 12px;
+  background: var(--green-soft);
+  text-align: center;
+}
+
+.offline p {
+  margin: 0;
+}
+
+.footer {
+  padding: 24px 0 40px;
+  border-top: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.9rem;
+  text-align: center;
+}
