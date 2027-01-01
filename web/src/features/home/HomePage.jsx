@@ -1,4 +1,5 @@
 // The public home page at get-puffin.xyz: what Puffin does and where to get it
+import { Link } from 'react-router'
 import './HomePage.css'
 
 // The APK of the latest app release on GitHub. After a new release, change the version
@@ -35,6 +36,7 @@ function HomePage() {
           <img src="/favicon.svg" alt="" width="32" height="32" />
           Puffin
         </a>
+        <Link to="/sign-in">Sign in</Link>
       </header>
 
       <main>

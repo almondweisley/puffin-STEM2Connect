@@ -1,0 +1,46 @@
+/* The sign-in and account pages. Colours come from src/index.css */
+.auth-page {
+  max-width: 400px;
+  margin: 0 auto;
+  padding: 56px 20px;
+}
+
+.auth-page form {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.auth-page input {
+  margin-bottom: 8px;
+  padding: 12px;
+  border: 1px solid var(--muted);
+  border-radius: 8px;
+  font: inherit;
+}
+
+.auth-page button {
+  margin-bottom: 16px;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.auth-page button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.auth-page [role='alert'] {
+  color: #b3261e;
+}
+
+.auth-page dt {
+  color: var(--muted);
+}
+
+.auth-page dd {
+  margin: 0 0 12px;
+  overflow-wrap: anywhere;
+}
